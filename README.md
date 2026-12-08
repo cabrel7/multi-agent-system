@@ -1,8 +1,93 @@
-# Système multi-agent Claude Code — v5.3
+# Système multi-agent Claude Code — v5.4
 
 Config d'un système de dev multi-agent pour Claude Code : agents spécialisés, skills, garde-fous
 mécaniques, tiers de rigueur, cycle TDD adapté, boucle d'apprentissage — **et des kits de projet
 auto-suffisants qui marchent aussi en session cloud** (où `~/.claude` n'existe pas).
+
+## Nouveautés v5.4 — A. mode auto réellement autonome
+- **Cause des demandes répétées corrigée.** Une règle `permissions.ask` prompte **même en mode auto** et passe
+  **avant** les « Oui, ne plus demander » (ordre deny → ask → allow) : les anciennes règles de routine (`rm`,
+  `mysql`, migrations/rollback locales, `docker compose down`, `git push`…) redemandaient donc sans fin.
+- **`ask` = points de contrôle humains seulement** : publication npm/pnpm, `ssh`/`scp`/`rsync`, `drizzle-kit push`,
+  `eas submit`, OTA en production, `docker compose down -v`. Tout le reste est jugé par le classifieur du mode auto
+  (qui bloque déjà par défaut force push, `reset --hard`, `clean -fd`, migrations prod, suppression de fichiers existants).
+- **Nettoyage automatique** : l'installeur retire de `~/.claude/settings.json` les anciennes règles posées par le système
+  (entrées exactes uniquement — tes propres règles sont conservées) ; `init-project` (stamp et `--sync`) fait de même dans
+  le `.claude/settings.json` des projets existants, kits légers `--per-repo` compris.
+- **`autoMode` configuré** dans `~/.claude/settings.json` (seul endroit où le classifieur le lit) : infra locale/test
+  jetable (migrations, rollback, wipe autorisés), artefacts de build supprimables, `down -v` et publication store/OTA
+  prod en demande explicite. `"$defaults"` conservé ; si tu avais déjà une liste, on y ajoute sans la réécrire.
+  Complète tes dépôts/organisations de confiance avec `/auto-mode-setup`, vérifie avec `claude auto-mode config`.
+- **Hook `PermissionDenied`** (global + kit projet, auto-retrait local) : chaque blocage du mode auto est écrit dans
+  `ISSUES.log` (`[AUTO-MODE]`, secrets masqués). La finale / `/retrospective` propose une entrée `autoMode.allow` quand
+  une action légitime est bloquée 2 fois ou plus (section « Mode auto — permissions » du CLAUDE.md global).
+
+## Nouveautés v5.4 — B. développement mobile React Native / Expo
+- **4 skills mobiles** (fichiers dans `skills/`, copiés par l'installeur, sélectionnés par `init-project` dès que
+  `react-native` ou `expo` est détecté) :
+  - `react-native` (réécrit) — point d'entrée : version réelle d'abord (repères SDK 58 = RN 0.88, nouvelle
+    architecture seule depuis le SDK 55), dossiers natifs générés (CNG), architecture présentation/domaine/données,
+    Expo Router, FlashList v2, performance, cycle de vie, permissions, accessibilité ;
+  - `mobile-security` — OWASP MASVS calibré par tier (L1 → L2/R), secrets hors bundle (`EXPO_PUBLIC_*` est public),
+    jetons en secure-store, OAuth/PKCE, deep links, réseau, journaux, checklist de revue ;
+  - `mobile-offline-sync` — file d'opérations persistée, idempotence côté serveur, backoff, conflits (jamais de fusion
+    automatique pour l'argent), reprise après interruption ;
+  - `mobile-testing` — Jest + React Native Testing Library, Maestro, vérification sur appareil par l'agent
+    (appareil local via agent-device / Expo MCP, sinon EAS Simulators en local ou en cloud, iOS compris depuis Linux)
+    — « non vérifié sur appareil » si aucun appareil.
+- **Garde-fous mobiles** (`guard-rules.tsv`, préfixe `MOBILE-`) : jeton dans AsyncStorage · secret en `EXPO_PUBLIC_*` ·
+  URL `http://` en clair (localhost et IP locales tolérés) · écriture dans `ios/`/`android/` d'un projet CNG (règle posée
+  seulement si ces dossiers ne sont pas versionnés ; `modules/*/ios|android` autorisés). Ajoutées **une seule fois** aux
+  projets existants par `--sync` (une règle supprimée n'est pas remise).
+- **Gate de tests** : choisit **vitest ou jest** (`jest-expo`) selon le `package.json` du paquet. Avant, un projet Jest
+  donnait un faux échec (pnpm) ou rien du tout. Tests `skip` **et** `todo` comptés pour les deux formats de résumé.
+  Lanceur absent ou non installé = message explicite. Si `package.json`/`app.json`/`app.config` change dans un projet
+  Expo : `expo install --check` (dépendance désalignée = blocage, réseau absent = message).
+- **Appareil de test choisi selon ce qui est disponible, pas selon local/cloud** : émulateur Android local (`adb`) ou
+  simulateur iOS sur Mac ; sinon **EAS Simulators** (Expo), en local après `eas login` comme en cloud avec `EXPO_TOKEN`,
+  iOS compris depuis Linux. Payant (offre EAS payante, 0,10 $/min, 60 min/mois incluses jusqu'en 2027, 115 min max par
+  session) : `mobile-testing` impose vérification d'accès, durée bornée et arrêt systématique ; déroulé complet
+  (`simulator:availability` → `start` → `get` → `exec npx agent-device …` → `stop`) écrit dans le skill, sans dépendre du plugin.
+- **`setup-cloud.sh`** : installe aussi les projets **yarn** et **bun** ; projet mobile → version de Node et appareil
+  disponible (`/setup` vérifie réellement l'accès EAS Simulators ; au démarrage de session, simple présence d'`EXPO_TOKEN`).
+- **Projet mobile** : serveur MCP Expo déclaré dans `.mcp.json` (connexion une fois avec `/mcp`) et `.env.eas-simulator`
+  ajouté au `.gitignore`. L'installeur signale en local si `agent-device` ou Maestro (Java 17+) manquent, sans les installer.
+- **Agents** (pas de nouvel agent qui écrit du code) : frontend lit les skills mobiles et vérifie sur appareil ;
+  e2e-tester passe à Maestro + appareil pour le natif ; ux-reviewer a une grille mobile (cibles 44 pt / 48 dp, zones
+  sûres, clavier, police système, mode sombre) ; reviewer applique la checklist `mobile-security`.
+- **Plugins officiels recommandés** (affichés par `init-project`, installés par toi en local) :
+  `expo@claude-plugins-official` et `react-native-best-practices@callstack-agent-skills`. Le kit reste autonome sans
+  eux (en cloud, les marketplaces déclarées par un dépôt ne sont pas ajoutées).
+
+## Nouveautés v5.4 — C. pipeline allégé (moins de temps et de jetons, même exigence)
+Constat (Anthropic, Cognition, OpenAI) : un système multi-agent consomme ~15× les jetons d'un chat, un agent seul ~4× ;
+chaque sous-agent repart de zéro et relit le contexte. Le code gagne à avoir **un seul auteur par zone** ; les agents
+servent pour un **regard indépendant** (tests RED, revue) et le **vrai parallélisme**.
+- **Pipeline par taille** : triviale → direct · petite/moyenne (une zone, ~10 fichiers) → le thread principal écrit,
+  avec les mêmes skills · grande à zones indépendantes → contrat figé, `.claude/state/zones.tsv`, agents
+  backend/frontend/database **en parallèle**, chacun confiné à sa zone (le gate refuse une écriture hors zone).
+- **Pipeline par tier** (tableau dans le protocole) : architect seulement en complexe/critique (auto-escalade
+  auth/paiement/PII/nouveau modèle) · tester indépendant seulement en critique · reviewer 1 passage (2 max en
+  complexe/critique) · e2e/ux seulement si l'UI change · regression-checker seulement si un contrat change ou en legacy.
+- **TDD vérifié mécaniquement** — `tdd.sh` (`~/.claude/scripts/` et `.claude/scripts/` du kit) :
+  `red <tests>` refuse un test qui passe déjà, vide, sauté/todo/only, puis le **verrouille** (sha256) ;
+  le guard refuse toute écriture d'un test verrouillé, le gate détecte une modification par un autre moyen ;
+  `done` exige le vert et retire le verrou ; `unlock` = **validation humaine** (règle `ask`).
+- **Gate aussi en fin de tour du thread principal** (hook `Stop`) : tests liés aux fichiers modifiés (diff + indexé +
+  non suivi), **incrémental** (signature : rien ne tourne si rien n'a changé, un échec n'est signalé qu'une fois),
+  suspendu tant que des agents tournent en arrière-plan. `GATE_MAIN=0` le désactive.
+- **Formatage groupé** dans le gate (prettier/biome du projet, une fois par paquet) au lieu d'un hook à chaque écriture.
+- **reviewer en contexte propre** (`omitClaudeMd: true`, lecture seule) : rend des constats, couverture des critères
+  Given/When/Then d'abord ; c'est l'auteur qui corrige.
+- **PROJECT_CONTEXT.md lu par section** : hook `guard-read.sh` (au-delà de 300 lignes, une lecture intégrale est refusée
+  et la table des sections renvoyée). Le tier est injecté au démarrage.
+- **`cacheTtl: 1h` retiré** des agents (écriture de cache plus chère, gain non démontré pour des agents courts).
+- **Mesure** : `subagent-metrics.sh` (fin d'agent + fin de session) → `.claude/metrics.tsv` (durée, jetons input/output/
+  cache) ; `bash ~/.claude/scripts/metrics-report.sh` = totaux par agent, pour comparer avant/après.
+- Le **protocole** est désormais un bloc délimité (`<!-- PROTOCOLE:DEBUT … FIN -->`) **mis à jour** à chaque installation
+  (ancienne section v5 remplacée, CLAUDE.md sauvegardé, tes autres sections conservées).
+- Kit : guard et gate sont des **copies des hooks globaux** (une seule logique) ; un `settings.json` projet existant
+  reçoit les hooks manquants du kit. `.claude/state/` et `.claude/metrics.tsv` ajoutés au `.gitignore`.
 
 ## Nouveautés v5.3 (topologies : dépôt · monorepo · workspace)
 - **`init-project.sh` détecte et affiche la topologie** : `single` · `monorepo` · `workspace` (dossier SANS `.git` avec plusieurs dépôts indépendants). Dépôt simple et monorepo : sortie **identique** à la v5.2 (vérifiée par diff d'arborescence).
@@ -85,32 +170,36 @@ hooks, `scripts/setup-cloud.sh`, `settings.json`, commandes, `guard-rules.tsv`, 
 - **Kit léger `--per-repo`** : hooks (guard, gate, session-start) + `settings.json` + `guard-rules.tsv` adaptées à la stack du dépôt + `CLAUDE.md` court + `setup-cloud.sh`. **Pas** d'agents/skills/commands dans les dépôts enfants : une session cloud qui ne clone qu'un dépôt a les garde-fous et le gate, pas l'orchestration complète. Pour l'orchestration complète en cloud, il faut un dépôt unique (monorepo) contenant le kit.
 - **Limite** : en local, ouvre Claude Code À LA RACINE du workspace (là où est le kit complet) ; dans un dépôt enfant, seul le kit léger (s'il existe) + le global s'appliquent.
 - **Sous-dossier d'un dépôt** : le script refuse (il indique la racine du dépôt à utiliser) ; `--here` pour forcer.
-- Le kit de `single`/`monorepo` garde le gate et `setup-cloud.sh` de la v5.2 (compat stricte) ; les versions multi-dépôts/multi-manifeste ne sont posées qu'en workspace et par `--per-repo`.
+- Le kit de `single`/`monorepo` porte une copie du gate global (v5.4) et `setup-cloud.sh` ; les versions multi-dépôts/multi-manifeste ne sont posées qu'en workspace et par `--per-repo`.
 
 ## Agents (10, `~/.claude/agents/`)
 
-architect (opus, lecture seule) · **database** · frontend · backend · tester · reviewer · devops ·
-e2e-tester · regression-checker · ux-reviewer. Plus de `isolation: worktree` (voyait l'ancien commit,
+architect (opus, lecture seule, complexe/critique) · **database** · frontend · backend (zones en parallèle) ·
+tester (RED indépendant, critique) · reviewer (contexte propre, constats) · devops · e2e-tester · regression-checker
+(contrat / legacy) · ux-reviewer. Plus de `isolation: worktree` (voyait l'ancien commit,
 pas le non-commité ni node_modules/.env). Tous portent le **Protocole de jugement** (challenge → propose → exécute).
 
-## Skills (19, `~/.claude/skills/`)
+## Skills (`~/.claude/skills/`)
 
-ui-ux · playwright · ffmpeg · performance · react-ts · vue3 · nextjs · react-native · laravel · fastapi ·
-nitro · **hono** · **drizzle** · **monorepo** · **mcp-server** · **temporal** · nginx · testing · security.
+Génériques : ui-ux · playwright · ffmpeg · performance · react-ts · vue3 · nextjs · laravel · fastapi · nitro · hono ·
+drizzle · monorepo · mcp-server · temporal · nginx · testing · security · admin-surface-securisee.
+Mobile : **react-native · mobile-security · mobile-offline-sync · mobile-testing**.
+Autres (dossier `skills/` du dépôt) : landing-design · motion-video · seo-technique · redaction-marketing · geo-et-visibilite-ia.
 `init-project` n'en copie dans le dépôt que les pertinents à la stack.
 
-## Le cerveau : PROTOCOLE ORCHESTRATION V5 (CLAUDE.md global)
+## Le cerveau : PROTOCOLE ORCHESTRATION V5 (CLAUDE.md global, bloc v5.4)
 
 S'applique **par défaut à toute demande** — rien à taper :
-1. **Classification** : triviale → chemin rapide (exécution directe, pas de pipeline) ; feature → pipeline.
-2. **Tier** (`tier_domaine` × `tier_codebase` dans PROJECT_CONTEXT) : calibre effort/sévérité/modèle,
-   ne saute pas d'étapes. Auto-escalation si auth/paiement/PII. Legacy = modifs massives interdites par défaut (plan par étapes).
-3. **Skills chargés avant de coder** (pas « à la demande »).
-4. **Cycle adapté** : backend/logique = **TDD** (RED→GREEN→refactor, max 3 cycles sinon escalade architect) ;
-   UI = injection d'exemples existants + contract/types + ux-reviewer (pas de test-first).
-5. **reviewer sur le diff** ; **regression-checker** sur tout le dépôt ; e2e pour l'intégration.
-6. **Finale** : mesure temps/tokens par phase + **boucle d'apprentissage** (propositions inline, tu choisis ;
-   guard-rules testées avant activation ; patterns cross-projets → skill global via `~/.claude/global-issues.log`, backup avant écriture).
+1. **Classer par taille** : triviale → direct ; petite/moyenne → le thread principal écrit ; grande à zones
+   indépendantes → contrat + agents parallèles par zone.
+2. **Tier** (`tier_domaine` × `tier_codebase`, injecté au démarrage) : décide quels agents interviennent (tableau) ;
+   auto-escalade critique si auth/paiement/PII/nouveau modèle. Legacy = plan par étapes, pas de modification en masse.
+3. **Skills de la stack lus avant de coder** (thread principal comme agents).
+4. **TDD vérifié** : critères Given/When/Then → `tdd.sh red` (test verrouillé) → code → `tdd.sh done`.
+5. **Gates mécaniques** en fin d'agent et en fin de tour : tests liés, formatage, migrations, verrous, zones.
+6. **reviewer indépendant** sur le diff + critères (constats ; 2ᵉ passage seulement en complexe/critique).
+7. **Finale** : mesure (`metrics-report.sh`) + **boucle d'apprentissage** (propositions inline, tu choisis ;
+   guard-rules testées avant activation ; patterns cross-projets → skill global, backup avant écriture).
 
 Commandes : `/feature` (raccourci explicite) · `/retrospective` (analyse ISSUES.log) · `/status` · `/audit-rules` · `/guard` · `/setup`.
 

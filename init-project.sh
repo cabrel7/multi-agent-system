@@ -1,6 +1,6 @@
 #!/bin/bash
 # ══════════════════════════════════════════════════════════════════════
-# init-project.sh (v5.3) — stampe un KIT .claude/ AUTO-SUFFISANT (dépôt · monorepo · workspace)
+# init-project.sh (v5.4) — stampe un KIT .claude/ AUTO-SUFFISANT (dépôt · monorepo · workspace)
 # GÉNÉRIQUE · idempotent · n'écrase aucun fichier projet existant.
 #
 # But : le kit vit DANS le dépôt (commité) → il fonctionne en session CLOUD
@@ -201,7 +201,7 @@ SKILLS="ui-ux testing security performance playwright ffmpeg nginx"
 [ "$HAS_NITRO" -eq 1 ] && SKILLS="$SKILLS nitro"
 [ "$HAS_NEXT" -eq 1 ] && SKILLS="$SKILLS nextjs"
 { [ "$HAS_REACT" -eq 1 ] && [ "$HAS_RN" -eq 0 ]; } && SKILLS="$SKILLS react-ts"
-[ "$HAS_RN" -eq 1 ] && SKILLS="$SKILLS react-native react-ts"
+[ "$HAS_RN" -eq 1 ] && SKILLS="$SKILLS react-native react-ts mobile-security mobile-offline-sync mobile-testing"
 [ "$HAS_HONO" -eq 1 ] && SKILLS="$SKILLS hono"
 [ "$HAS_DRIZZLE" -eq 1 ] && SKILLS="$SKILLS drizzle"
 [ "$HAS_MONO" -eq 1 ] && SKILLS="$SKILLS monorepo"
@@ -237,11 +237,95 @@ copy_kit
 FLBL=""; [ "$FORCE" -eq 1 ] && FLBL=" (--force)"
 ok "kit : $ADDED ajouté(s) · $UPDATED mis à jour · $PRESERVED personnalisé(s) préservé(s)$FLBL"
 
+# ── guard-rules : générateur (défini tôt : utilisé aussi par --sync) ──
+# Règles mobiles v5.4 (React Native / Expo). Préfixe MOBILE- : sert aussi à les ajouter UNE FOIS aux projets existants.
+is_cng(){ # $1 = racine : projet Expo dont ios/ et android/ ne sont PAS versionnés → générés par `expo prebuild`
+  git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 1
+  printf '%s\n' "$PKGS" | xargs grep -qsE '"expo"[[:space:]]*:' 2>/dev/null || return 1
+  git -C "$1" ls-files 2>/dev/null | grep -vE '(^|/)(node_modules|modules)/' | grep -qE '(^|/)(ios|android)/' && return 1
+  return 0
+}
+emit_mobile_rules(){
+  local T=$'\t'
+  printf '%s\n' "*.ts,*.tsx,*.js,*.jsx${T}*node_modules*,*.test.*,*.spec.*,*__tests__*,*__mocks__*${T}AsyncStorage\\.(setItem|multiSet|mergeItem)\\([^)]*([Tt]oken|[Ss]ecret|[Pp]assword|[Jj][Ww][Tt]|[Ss]ession|[Rr]efresh)${T}MOBILE-SEC: jeton/secret dans AsyncStorage (non chiffré) → expo-secure-store (Keychain/Keystore)"
+  printf '%s\n' "*.ts,*.tsx,*.js,*.jsx,*.json,*.env*${T}*node_modules*,*.md${T}EXPO_PUBLIC_[A-Z0-9_]*(SECRET|PRIVATE|PASSWORD|SERVICE_ROLE)${T}MOBILE-SEC: EXPO_PUBLIC_* est inclus EN CLAIR dans l'app → garde ce secret côté serveur (l'app appelle ton API)"
+  printf '%s\n' "*.ts,*.tsx,*.js,*.jsx,*app.json,*app.config.*${T}*node_modules*,*.test.*,*.spec.*,*__tests__*${T}[\"'\`]http://([^l1\"'\`]|l[^o]|1[^0-9])${T}MOBILE-NET: URL http:// en clair (hors localhost / IP locale) → https ; iOS (ATS) et Android bloquent le trafic en clair"
+  is_cng "$DIR" && printf '%s\n' "*/ios/*,*/android/*${T}*node_modules*,*/modules/*${T}.${T}MOBILE-CNG: ios/ et android/ sont GÉNÉRÉS par expo prebuild (non versionnés) → modif perdue ; passe par app.json / app.config + config plugin"
+  return 0
+}
+rn_project_files(){ # $1 = racine : projet React Native / Expo → serveur MCP Expo déclaré + .env.eas-simulator ignoré (idempotent)
+  [ "$HAS_RN" -eq 1 ] || return 0
+  local R="$1" M="$1/.mcp.json" t
+  if [ ! -f "$M" ]; then
+    printf '%s\n' '{"mcpServers":{"expo":{"type":"http","url":"https://mcp.expo.dev/mcp"}}}' | jq . > "$M" 2>/dev/null \
+      && ok ".mcp.json : serveur MCP Expo déclaré (connexion Expo une fois avec /mcp)"
+  elif command -v jq >/dev/null 2>&1 && ! jq -e '.mcpServers.expo' "$M" >/dev/null 2>&1; then
+    t=$(jq '.mcpServers = ((.mcpServers // {}) + {expo:{type:"http",url:"https://mcp.expo.dev/mcp"}})' "$M" 2>/dev/null) \
+      && [ -n "$t" ] && printf '%s\n' "$t" > "$M" && ok ".mcp.json : serveur MCP Expo ajouté (tes autres serveurs conservés)"
+  fi
+  if [ "$TOPO" != "workspace" ] && [ -f "$R/.gitignore" ] && ! grep -qxF '.env.eas-simulator' "$R/.gitignore"; then
+    printf '%s\n' '.env.eas-simulator' >> "$R/.gitignore"; ok ".gitignore : .env.eas-simulator (session EAS Simulators)"
+  fi
+  return 0
+}
+rn_hint(){ # projet React Native / Expo : rappel des plugins officiels (installés par toi, jamais automatiquement)
+  [ "$HAS_RN" -eq 1 ] || return 0
+  echo -e "  ${BLUE}Mobile :${NC} skills react-native · mobile-security · mobile-offline-sync · mobile-testing posés dans le kit."
+  echo -e "  Recommandé en local, une fois, depuis ce projet (skills officiels Expo/EAS + performance Callstack) :"
+  echo -e "    claude plugin install expo@claude-plugins-official --scope project"
+  echo -e "    claude plugin marketplace add callstackincubator/agent-skills"
+  echo -e "    claude plugin install react-native-best-practices@callstack-agent-skills --scope project"
+  echo -e "  Appareil de test : émulateur Android local, ou EAS Simulators (iOS compris depuis Linux ; offre EAS payante) —"
+  echo -e "    en local : eas login · en cloud : variable EXPO_TOKEN dans l'environnement de la session."
+  echo -e "  En local, si absents : npm i -g agent-device@latest · Maestro (Java 17+) : https://docs.maestro.dev"
+  return 0
+}
+merge_mobile_rules(){ # $1 = guard-rules.tsv EXISTANT : ajoute UNE SEULE FOIS les règles MOBILE- (aucune ligne existante modifiée)
+  local F="$1" N
+  [ "$HAS_RN" -eq 1 ] && [ -f "$F" ] || return 0
+  grep -q '^# règles mobiles v5.4' "$F" && return 0
+  grep -q 'MOBILE-[A-Z]*:' "$F" && return 0   # fichier généré en v5.4 (règles déjà incluses par emit_rules)
+  N=$(emit_mobile_rules | grep -c . || true)
+  { printf '%s\n' "# règles mobiles v5.4 — ajoutées une seule fois par init-project ; supprime une ligne pour la désactiver (elle ne sera pas remise)"
+    emit_mobile_rules; } >> "$F"
+  ok "guard-rules.tsv : $N règle(s) mobile(s) ajoutée(s) (lignes existantes inchangées)"
+  return 0
+}
+emit_rules(){
+  local T=$'\t'
+    echo "# guard-rules.tsv — 1 ligne = 1 invariant bloquant (hook PreToolUse)"
+    echo "# GLOBS_INCLUS<TAB>GLOBS_EXCLUS(- si aucun)<TAB>REGEX(grep -E)<TAB>MESSAGE"
+    printf '%s\n' "*${T}*.md,*.env.example,*node_modules*${T}(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36})${T}SECRET: clé/credential en dur → variable d'env + config"
+    if [ "$HAS_VUE$HAS_NEXT$HAS_REACT$HAS_HONO$HAS_NITRO" != "00000" ]; then
+      printf '%s\n' "*.ts,*.tsx,*.vue${T}*.d.ts,*node_modules*,*.config.ts${T}(:[[:space:]]*any([^a-zA-Z]|\$)|as any)${T}TS: 'any' interdit → type strict ou unknown + type guard"
+    fi
+    [ "$HAS_VUE" -eq 1 ] && printf '%s\n' "*.vue${T}*node_modules*${T}export default defineComponent${T}VUE: Options API interdite → <script setup lang=\"ts\">"
+    [ "$HAS_NEXT" -eq 1 ] && printf '%s\n' "*.tsx,*.jsx${T}*node_modules*${T}dangerouslySetInnerHTML${T}NEXT/React: dangerouslySetInnerHTML = XSS → sanitize ou évite ; secret jamais côté client"
+    [ "$HAS_RN" -eq 1 ] && printf '%s\n' "*.tsx,*.ts${T}*node_modules*,*.web.*${T}(localStorage|window\\.document|document\\.)${T}RN: DOM/localStorage inexistant en natif → AsyncStorage (non sensible) / expo-secure-store (jetons)"
+    [ "$HAS_RN" -eq 1 ] && emit_mobile_rules
+    if [ "$HAS_NITRO" -eq 1 ] || [ "$HAS_HONO" -eq 1 ]; then
+      printf '%s\n' "*/server/*.ts,*/src/routes/*.ts${T}*node_modules*${T}process\\.env\\.${T}NODE: process.env dans un handler → config typée / useRuntimeConfig"
+    fi
+    [ "$HAS_DRIZZLE" -eq 1 ] && printf '%s\n' "*.ts${T}*node_modules*,*/db/*,*/utils/*,*/lib/*${T}new[[:space:]]+(PrismaClient|Pool)\\(${T}DB: client réinstancié → singleton (utils/db)"
+    [ "$HAS_DRIZZLE" -eq 1 ] && printf '%s\n' "*.ts${T}*node_modules*${T}sql\\.raw\\(${T}DRIZZLE: sql.raw avec input = injection → query builder / paramétrage"
+    if [ "$HAS_LARAVEL" -eq 1 ]; then
+      printf '%s\n' "*.php${T}*vendor*${T}\\\$guarded[[:space:]]*=[[:space:]]*\\[[[:space:]]*\\]${T}PHP: \$guarded=[] → \$fillable explicite"
+      printf '%s\n' "*.php${T}*/config/*,*vendor*${T}[^_a-zA-Z]env\\(${T}PHP: env() hors config/ → config('xxx.yyy')"
+      printf '%s\n' "*.php${T}*vendor*${T}response\\(\\)->json\\(${T}PHP: response()->json() → new JsonResponse(\$data, \$code)"
+    fi
+    if [ "$HAS_PY" -eq 1 ] || [ "$HAS_FASTAPI" -eq 1 ]; then
+      printf '%s\n' "*.py${T}*venv*,*/.venv/*,*/tests/*${T}except[[:space:]]*:${T}PY: except nu → capture une exception précise"
+      printf '%s\n' "*.py${T}*venv*,*/.venv/*${T}verify[[:space:]]*=[[:space:]]*False${T}PY: verify=False (TLS off) interdit"
+    fi
+  return 0
+}
+
 # ── Gate v2 (workspace + kit léger --per-repo) : lit .claude/workspace.json, `git -C` par dépôt ──
 write_gate_v2(){ # $1 = dossier .claude/hooks cible
 cat > "$1/subagent-test-gate.sh" << '__T2__'
 #!/bin/bash
-# SubagentStop — gate WORKSPACE (plusieurs dépôts git indépendants sous un dossier SANS .git) et kit léger --per-repo.
+# SubagentStop (frontend/backend/database) + Stop (thread principal, v5.4, incrémental ; GATE_MAIN=0 désactive) —
+# gate WORKSPACE (plusieurs dépôts git indépendants sous un dossier SANS .git) et kit léger --per-repo.
 # Lit .claude/workspace.json (sans lui : le dossier du projet = UN dépôt). Chaque dépôt : `git -C <dépôt>`.
 # Un outil/une dépendance manquant(e) (vendor/, node_modules/, runner) est SIGNALÉ (« tests non lancés : … »),
 # jamais passé sous silence. Un test SAUTÉ n'est PAS réussi. Anti-boucle : stop_hook_active.
@@ -252,9 +336,16 @@ if ! command -v jq >/dev/null 2>&1; then
     && printf '%s\n' '{"systemMessage":"Gate tests : jq absent — AUCUN test lancé (installe jq : apt-get install jq)."}'
   exit 0
 fi
+EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty')
 AGENT=$(printf '%s' "$INPUT" | jq -r '.agent_type // .subagent_type // empty')
 LOOP=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')
-case "$AGENT" in frontend|backend|database) ;; *) exit 0 ;; esac
+if [ "$EVENT" = "Stop" ]; then
+  [ "${GATE_MAIN:-1}" = "0" ] && exit 0
+  BG=$(printf '%s' "$INPUT" | jq -r '(.background_tasks // []) | if type=="array" or type=="object" then length else 0 end' 2>/dev/null)
+  [ "${BG:-0}" -gt 0 ] && exit 0   # agents encore en cours : leurs fichiers sont en chantier
+  AGENT=main
+fi
+case "$AGENT" in frontend|backend|database|main) ;; *) exit 0 ;; esac
 if [ -z "${CLAUDE_GATE_DELEGATE:-}" ] && [ "${CLAUDE_CODE_REMOTE:-}" != "true" ] && [ -f "$HOME/.claude/hooks/subagent-test-gate.sh" ] && grep -q 'subagent-test-gate.sh' "$HOME/.claude/settings.json" 2>/dev/null; then exit 0; fi
 DIR="${CLAUDE_PROJECT_DIR:-$PWD}"; cd "$DIR" 2>/dev/null || exit 0
 if ! command -v git >/dev/null 2>&1; then
@@ -277,15 +368,94 @@ TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty')
 ATP=$(printf '%s' "$INPUT" | jq -r '.agent_transcript_path // empty')
 [ -z "$ATP" ] && [ -n "$AGENT_ID" ] && [ -n "$TRANSCRIPT" ] && ATP="${TRANSCRIPT%.jsonl}/subagents/agent-${AGENT_ID}.jsonl"
 SCOPE="git"; WRITTEN=""
-if [ -n "$ATP" ] && [ -f "$ATP" ]; then
+if [ "$AGENT" != "main" ] && [ -n "$ATP" ] && [ -f "$ATP" ]; then
   SCOPE="agent"
-  WRITTEN=$(jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and (.name=="Write" or .name=="Edit" or .name=="NotebookEdit")) | (.input.file_path // .input.notebook_path // empty)' "$ATP" 2>/dev/null | sort -u)
+  WRITTEN=$(jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and (.name=="Write" or .name=="Edit" or .name=="MultiEdit" or .name=="NotebookEdit")) | (.input.file_path // .input.notebook_path // empty)' "$ATP" 2>/dev/null | sort -u)
 fi
 
 # Verrou non bloquant + durée bornée (jamais deux lanceurs simultanés ; dépassement = information, pas échec).
 BASE=$(basename "$DIR")
 LOCK="${VITEST_LOCK:-/tmp/${BASE}-gate.lock}"; GATE_TIMEOUT="${GATE_TIMEOUT:-300}"
 gate_run(){ if command -v flock >/dev/null 2>&1; then flock -n -E 99 "$LOCK" timeout "$GATE_TIMEOUT" "$@" </dev/null; else timeout "$GATE_TIMEOUT" "$@" </dev/null; fi; }
+chlist(){ # $1 = dépôt (abs) → fichiers du périmètre, relatifs au dépôt (hors .claude/, fichiers existants seulement)
+  if [ "$SCOPE" = "agent" ]; then
+    printf '%s\n' "$WRITTEN" | while IFS= read -r f; do case "$f" in "$1"/*) r="${f#"$1"/}"; [ -f "$1/$r" ] && printf '%s\n' "$r" ;; esac; done
+  else
+    { git -C "$1" diff --name-only --relative; git -C "$1" diff --name-only --relative --staged; git -C "$1" ls-files --others --exclude-standard; } 2>/dev/null \
+      | grep -v '^\.claude/' | sort -u | while IFS= read -r f; do [ -f "$1/$f" ] && printf '%s\n' "$f"; done
+  fi
+}
+has_pcfg(){ local c; for c in "$1"/.prettierrc* "$1"/prettier.config.*; do [ -e "$c" ] && return 0; done; return 1; }  # config prettier présente
+fmt_batch(){ # $1 = dépôt (abs) · $2 = fichiers (relatifs) → prettier/biome du paquet le plus proche, une fois par paquet
+  [ "${GATE_FORMAT:-1}" = "0" ] && return 0
+  local f d k t FL; unset FG; declare -A FG
+  while IFS= read -r f; do
+    case "$f" in *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.css|*.scss|*.json|*.md) ;; *) continue ;; esac
+    d=$(dirname "$f")
+    while :; do
+      if [ -x "$1/$d/node_modules/.bin/biome" ] && ls "$1/$d"/biome.json* >/dev/null 2>&1; then FG["biome|$d"]="${FG["biome|$d"]:-} $f"; break; fi
+      if [ -x "$1/$d/node_modules/.bin/prettier" ] && { has_pcfg "$1/$d" || grep -q '"prettier"' "$1/$d/package.json" 2>/dev/null; }; then FG["prettier|$d"]="${FG["prettier|$d"]:-} $f"; break; fi
+      { [ "$d" = "." ] || [ "$d" = "/" ]; } && break; d=$(dirname "$d")
+    done
+  done <<< "$2"
+  for k in "${!FG[@]}"; do
+    t="${k%%|*}"; d="${k#*|}"; FL=""; for f in ${FG[$k]}; do if [ "$d" = "." ]; then FL="$FL $f"; else FL="$FL ${f#"$d"/}"; fi; done
+    if [ "$t" = "biome" ]; then ( cd "$1/$d" && timeout 60 node_modules/.bin/biome format --write --no-errors-on-unmatched $FL >/dev/null 2>&1 ) || true
+    else ( cd "$1/$d" && timeout 60 node_modules/.bin/prettier --cache --write --ignore-unknown $FL >/dev/null 2>&1 ) || true; fi
+  done
+  return 0
+}
+
+# ── Tests verrouillés (tdd.sh red, chemins relatifs à la racine du projet) : aucune modification, même via Bash ──
+hash256(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+if [ -f ".claude/state/tdd-lock" ]; then
+  TL=""
+  while IFS=$'\t' read -r h p; do
+    case "$h" in ''|'#'*) continue ;; esac
+    if [ ! -f "$p" ]; then TL="$TL $p(supprimé)"; elif [ "$(hash256 "$p")" != "$h" ]; then TL="$TL $p"; fi
+  done < ".claude/state/tdd-lock"
+  [ -n "$TL" ] && FAIL="${FAIL}${nl}=== TEST VERROUILLÉ MODIFIÉ :$TL ===${nl}Le test RED validé est la spécification : restaure-le et corrige le CODE. Changement voulu = déverrouillage humain : bash .claude/scripts/tdd.sh unlock <fichier>."
+fi
+# ── Zones (travail parallèle) : .claude/state/zones.tsv = agent<TAB>préfixe,préfixe (relatifs à la racine du projet) ──
+if [ "$SCOPE" = "agent" ] && [ -f ".claude/state/zones.tsv" ] && [ -n "$WRITTEN" ]; then
+  ZN=$(awk -F'\t' -v a="$AGENT" '$1==a {print $2}' ".claude/state/zones.tsv" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$')
+  if [ -n "$ZN" ]; then
+    OUTZ=$(printf '%s\n' "$WRITTEN" | while IFS= read -r f; do [ -z "$f" ] && continue; r="${f#"$DIR"/}"; ok=0; while IFS= read -r p; do case "$r" in "$p"*) ok=1; break ;; esac; done <<< "$ZN"; [ "$ok" -eq 0 ] && printf ' %s' "$r"; done)
+    [ -n "$OUTZ" ] && FAIL="${FAIL}${nl}=== HORS ZONE ($AGENT, zone : $(printf '%s' "$ZN" | paste -sd, -)) :$OUTZ ===${nl}Un autre agent travaille en parallèle : annule ces écritures ou signale le besoin au thread principal."
+  fi
+fi
+
+# ── Pré-passage : formatage groupé par dépôt ; thread principal = signature incrémentale (rien de changé → rien ne tourne) ──
+# Formatage : seulement les fichiers écrits par Claude (agent : son journal ; thread principal : Write/Edit de la session).
+MAINW=""
+if [ "$AGENT" = "main" ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
+  MAINW=$(jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and (.name=="Write" or .name=="Edit" or .name=="MultiEdit")) | (.input.file_path // empty)' "$TRANSCRIPT" 2>/dev/null | sort -u)
+fi
+SIGSRC=""
+while IFS='|' read -r NAME RP; do
+  [ -z "$NAME" ] && continue
+  RA="$DIR/$RP"; [ "$RP" = "." ] && RA="$DIR"
+  git -C "$RA" rev-parse --git-dir >/dev/null 2>&1 || continue
+  CH=$(chlist "$RA"); [ -z "$CH" ] && continue
+  if [ "$AGENT" != "main" ]; then fmt_batch "$RA" "$CH"
+  elif [ -n "$MAINW" ]; then
+    FM=$(printf '%s\n' "$MAINW" | while IFS= read -r f; do case "$f" in "$RA"/*) printf '%s\n' "${f#"$RA"/}" ;; esac; done | grep -xF -f <(printf '%s\n' "$CH") || true)
+    [ -n "$FM" ] && fmt_batch "$RA" "$FM"
+  fi
+  [ "$AGENT" = "main" ] && SIGSRC="${SIGSRC}$(cd "$RA" && printf '%s\n' "$CH" | while IFS= read -r f; do cksum "$f" 2>/dev/null; done | sed "s|^|$NAME |")${nl}"
+done <<< "$REPOS"
+SIGF=""
+if [ "$AGENT" = "main" ]; then
+  [ -z "$SIGSRC" ] && [ -z "$FAIL" ] && exit 0
+  [ "$(printf '%s' "$SIGSRC" | grep -c .)" -gt "${GATE_MAIN_MAX:-300}" ] && exit 0   # pas le diff d'une feature
+  SIGF="${TMPDIR:-/tmp}/claude-gate-$(printf '%s' "$DIR" | cksum | cut -d' ' -f1).sig"
+  SIG=$(printf '%s%s' "$SIGSRC" "$FAIL" | cksum | cut -d' ' -f1)
+  OLD_SIG=""; OLD_ST=""; [ -f "$SIGF" ] && read -r OLD_SIG OLD_ST < "$SIGF"
+  if [ "$SIG" = "$OLD_SIG" ]; then
+    [ "$OLD_ST" = "fail" ] && [ "$LOOP" = "true" ] && jq -cn '{systemMessage:"Gate : échec toujours présent (rien n a changé depuis le signalement) — à toi de trancher."}'
+    exit 0
+  fi
+fi
 nearest(){ # $1 dépôt abs · $2 fichier relatif · $3 manifeste → dossier (relatif au dépôt) du manifeste le plus proche
   local d; d=$(dirname "$2")
   while [ "$d" != "." ] && [ "$d" != "/" ] && [ ! -f "$1/$d/$3" ]; do d=$(dirname "$d"); done
@@ -297,7 +467,7 @@ record(){ # $1 libellé · $2 sortie · $3 code retour · $4 clé (dossier)
   if [ "$3" -eq 99 ]; then LOCKED="${LOCKED} $4"
   elif [ "$3" -eq 124 ]; then TIMEOUTS="${TIMEOUTS} $4"
   elif [ "$3" -ne 0 ]; then FAIL="${FAIL}${nl}=== $1 $4 (échec) ===${nl}$(printf '%s' "$2" | strip | tail -25)"; fi
-  SK=$(printf '%s' "$2" | strip | grep -E '^[[:space:]]*Tests:?[[:space:]]' | grep -oE '[0-9]+ skipped' | grep -oE '[0-9]+' | tail -1)
+  SK=$(printf '%s' "$2" | strip | grep -E '^[[:space:]]*Tests:?[[:space:]]' | grep -oE '[0-9]+ (skipped|todo)' | grep -oE '^[0-9]+' | awk '{s+=$1} END{print s+0}')
   [ -n "$SK" ] && [ "$SK" -gt 0 ] && SKIPS="$SKIPS $4:$SK"
   return 0
 }
@@ -306,11 +476,7 @@ while IFS='|' read -r NAME RP; do
   [ -z "$NAME" ] && continue
   RA="$DIR/$RP"; RPL="$RP"; [ "$RP" = "." ] && { RA="$DIR"; RPL="$NAME"; }
   if ! git -C "$RA" rev-parse --git-dir >/dev/null 2>&1; then note "$NAME : '$RP' n'est pas un dépôt git — diff non calculable, tests non lancés"; continue; fi
-  if [ "$SCOPE" = "agent" ]; then
-    CH=$(printf '%s\n' "$WRITTEN" | while IFS= read -r f; do case "$f" in "$RA"/*) r="${f#"$RA"/}"; [ -f "$RA/$r" ] && printf '%s\n' "$r" ;; esac; done)
-  else
-    CH=$( { git -C "$RA" diff --name-only; git -C "$RA" diff --name-only --staged; git -C "$RA" ls-files --others --exclude-standard; } 2>/dev/null | sort -u )
-  fi
+  CH=$(chlist "$RA")
   [ -z "$CH" ] && continue
   ANY=1
   unset JSF PHPF; declare -A JSF PHPF
@@ -378,7 +544,7 @@ while IFS='|' read -r NAME RP; do
 done <<< "$REPOS"
 
 # ── Verdict (jamais de silence quand un changement a été détecté) ──
-[ "$ANY" -eq 0 ] && [ -z "$NOTES" ] && exit 0
+[ "$ANY" -eq 0 ] && [ -z "$NOTES" ] && [ -z "$FAIL" ] && exit 0
 [ -n "$LOCKED" ] && note "un autre lanceur de tests tourne (verrou $LOCK) : non lancés pour$LOCKED — à lancer par le thread principal"
 [ -n "$TIMEOUTS" ] && note "tests non conclus en ${GATE_TIMEOUT}s pour$TIMEOUTS (pas un échec : à lancer par le thread principal)"
 [ -n "$SKIPS" ] && FAIL="${FAIL}${nl}=== TESTS SAUTÉS (un test sauté n'est PAS réussi) :$SKIPS ==="
@@ -388,9 +554,11 @@ if [ -n "$FAIL" ]; then
   else
     jq -cn --arg r "Périmètre en ÉCHEC — ne marque pas terminé, corrige puis relance.$(printf '%s' "$FAIL${NOTES:+${nl}Notes :$NOTES}" | tail -c 3000)" '{decision:"block",reason:$r}'
   fi
-elif [ -n "$NOTES" ] || [ -n "$RAN" ]; then
+elif [ -n "$NOTES" ] || { [ -n "$RAN" ] && [ "$AGENT" != "main" ]; }; then
   jq -cn --arg m "Gate tests (info, non bloquant) :${RAN:+ OK —$RAN}$NOTES" '{systemMessage:$m}'
 fi
+# Thread principal : mémorise l'état signalé (sauf tests non lancés faute de verrou : on retentera au prochain Stop).
+[ -n "$SIGF" ] && [ -z "$LOCKED" ] && { printf '%s %s\n' "$SIG" "$([ -n "$FAIL" ] && echo fail || echo ok)" 2>/dev/null > "$SIGF" || true; }
 exit 0
 __T2__
 chmod +x "$1/subagent-test-gate.sh"
@@ -475,7 +643,13 @@ write_workspace_json(){
 }
 
 # ── Kit LÉGER par dépôt enfant (--per-repo) : hooks + settings + guard-rules + CLAUDE.md court ──
-GITIGNORE_BLOCK=$'# Claude Code\n.claude/worktrees/\n.claude/settings.local.json\n.claude/**/*.global-v5\nISSUES.log\n'
+GITIGNORE_BLOCK=$'# Claude Code\n.claude/worktrees/\n.claude/settings.local.json\n.claude/**/*.global-v5\nISSUES.log\n.claude/state/\n.claude/metrics.tsv\n'
+gitignore_state(){ # $1 = racine d'un dépôt : état de session (verrous TDD, zones) et mesures hors git (idempotent)
+  local G="$1/.gitignore" l
+  [ -f "$G" ] || return 0
+  for l in .claude/state/ .claude/metrics.tsv; do grep -qxF "$l" "$G" || printf '%s\n' "$l" >> "$G"; done
+  return 0
+}
 stamp_light(){ # $1 = chemin absolu du dépôt enfant
   local R="$1" SAVE="$DIR" rn; rn=$(basename "$R")
   DIR="$R"
@@ -527,6 +701,54 @@ NOSIG_RETRAIT
   else warn "~/.claude/hooks/guard-no-claude-signature.sh introuvable — hook signature NON posé (relance install-claude-system.sh puis --sync)"; fi
   return 0
 }
+write_pdlog_hook(){ # copie le hook GLOBAL PermissionDenied (blocages du mode auto → ISSUES.log) + auto-retrait local si le global est actif
+  local G="$SRC/hooks/permission-denied-log.sh" D="$DIR/.claude/hooks/permission-denied-log.sh"
+  if [ -f "$G" ]; then
+    { head -1 "$G"
+      cat << 'PDLOG_RETRAIT'
+# Auto-retrait : si le hook GLOBAL est présent ET ENREGISTRÉ, et qu'on n'est PAS en cloud, il s'en charge (pas de double ligne).
+[ "${CLAUDE_CODE_REMOTE:-}" != "true" ] && [ -f "$HOME/.claude/hooks/permission-denied-log.sh" ] && grep -q 'permission-denied-log.sh' "$HOME/.claude/settings.json" 2>/dev/null && exit 0
+PDLOG_RETRAIT
+      tail -n +2 "$G"; } > "$D"
+    chmod +x "$D"
+  else warn "~/.claude/hooks/permission-denied-log.sh introuvable — journal des blocages NON posé (relance install-claude-system.sh puis --sync)"; fi
+  return 0
+}
+# Permissions du kit (v5.4) : ask = points de contrôle humains seulement. Même liste que l'installeur global.
+# KIT_ASK_LEGACY = règles de routine posées par les kits ≤ 5.3 : retirées des settings.json EXISTANTS (entrées exactes,
+# tes autres règles sont conservées). Garder KIT_ASK identique à la liste "ask" d'emit_settings.
+KIT_ASK='["Bash(npm publish:*)","Bash(pnpm publish:*)","Bash(pnpm changeset publish:*)","Bash(ssh:*)","Bash(scp:*)","Bash(rsync:*)","Bash(drizzle-kit push:*)","Bash(eas submit:*)","Bash(npx eas-cli submit:*)","Bash(eas update --branch production:*)","Bash(eas update --channel production:*)","Bash(docker compose down -v:*)","Bash(docker compose down --volumes:*)","Bash(bash .claude/scripts/tdd.sh unlock:*)","Bash(.claude/scripts/tdd.sh unlock:*)","Bash(bash ~/.claude/scripts/tdd.sh unlock:*)","Bash(~/.claude/scripts/tdd.sh unlock:*)","Bash(rm .claude/state/tdd-lock:*)","Bash(rm -f .claude/state/tdd-lock:*)"]'
+KIT_ASK_LEGACY='["Bash(git push:*)","Bash(git reset --hard:*)","Bash(git clean:*)","Bash(rm:*)","Bash(rmdir:*)","Bash(php artisan migrate:fresh:*)","Bash(php artisan migrate:refresh:*)","Bash(php artisan db:wipe:*)","Bash(php artisan migrate:rollback:*)","Bash(dropdb:*)","Bash(mysql:*)","Bash(docker compose down:*)","Bash(composer remove:*)","Bash(drizzle-kit migrate:*)","Bash(dbmate drop:*)","Bash(dbmate down:*)","Bash(dbmate rollback:*)"]'
+sync_permissions(){ # $1 = racine : met à jour les permissions et le hook PermissionDenied d'un settings.json EXISTANT (idempotent)
+  local S="$1/.claude/settings.json" t
+  [ -f "$S" ] && command -v jq >/dev/null 2>&1 || return 0
+  t=$(jq --argjson ask "$KIT_ASK" --argjson legacy "$KIT_ASK_LEGACY" \
+        --arg c 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/permission-denied-log.sh"' \
+        --arg gate 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-test-gate.sh"' \
+        --arg sstart 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"' \
+        --arg guard 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-pretool.sh"' \
+        --arg gread 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-read.sh"' \
+        --arg metrics 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-metrics.sh"' '
+      def hasev($e; $s): ([ (.hooks[$e] // []) | .. | .command? // empty ] | any(contains($s)));
+      def addhook($e; $m; $c; $t): .hooks = (.hooks // {}) | .hooks[$e] = ((.hooks[$e] // []) + [{matcher:$m,hooks:[{type:"command",command:$c,timeout:$t}]}]);
+      .permissions = (.permissions // {})
+      | .permissions.ask = ((((.permissions.ask // []) - $legacy) + $ask) | unique)
+      | (if ([.hooks // {} | .. | .command? // empty] | any(contains("permission-denied-log.sh"))) then .
+         else .hooks = (.hooks // {}) | .hooks.PermissionDenied = ((.hooks.PermissionDenied // []) + [{matcher:".*",hooks:[{type:"command",command:$c,timeout:30}]}]) end)
+      # v5.4 lot C : gate en fin de tour (Stop), lecture par section, mesure
+      # Hooks de base du kit, s ils manquent (settings.json du projet antérieur au kit : sans eux, rien ne tourne en cloud)
+      | (if hasev("SessionStart"; "session-start.sh") then . else addhook("SessionStart"; "startup|resume|clear|compact"; $sstart; 600) end)
+      | (if hasev("PreToolUse"; "guard-pretool.sh") then . else addhook("PreToolUse"; "Write|Edit|MultiEdit"; $guard; 30) end)
+      | (if hasev("SubagentStop"; "subagent-test-gate.sh") then . else addhook("SubagentStop"; ""; $gate; 600) end)
+      | (if hasev("Stop"; "subagent-test-gate.sh") then . else addhook("Stop"; ""; $gate; 600) end)
+      | (if hasev("PreToolUse"; "guard-read.sh") then . else addhook("PreToolUse"; "Read"; $gread; 30) end)
+      | (if hasev("SubagentStop"; "subagent-metrics.sh") then . else addhook("SubagentStop"; ""; $metrics; 30) end)
+      | (if hasev("SessionEnd"; "subagent-metrics.sh") then . else addhook("SessionEnd"; ""; $metrics; 30) end)' "$S" 2>/dev/null) || t=""
+  if [ -n "$t" ] && [ "$(printf '%s' "$t" | jq -cS . 2>/dev/null)" != "$(jq -cS . "$S" 2>/dev/null)" ]; then
+    printf '%s\n' "$t" > "$S"; ok "settings.json : ask = points de contrôle · journal des blocages · gate fin de tour · lecture par section · mesure"
+  fi
+  return 0
+}
 sync_signature(){ # $1 = racine : enregistre le hook dans un settings.json EXISTANT + section CLAUDE.md si absents (idempotent)
   local R="$1" S="$1/.claude/settings.json" C="$1/CLAUDE.md" t
   if [ -f "$S" ] && command -v jq >/dev/null 2>&1; then
@@ -534,109 +756,34 @@ sync_signature(){ # $1 = racine : enregistre le hook dans un settings.json EXIST
     if [ -n "$t" ] && [ "$(printf '%s' "$t" | jq -cS . 2>/dev/null)" != "$(jq -cS . "$S" 2>/dev/null)" ]; then printf '%s\n' "$t" > "$S"; ok "settings.json : hook signature enregistré + attribution vide"; fi
   fi
   if [ -f "$C" ] && ! grep -q 'Git — signature' "$C"; then printf '\n%s\n' "$SIG_TEXT" >> "$C"; ok "CLAUDE.md : section « Git — signature » ajoutée"; fi
+  sync_permissions "$R"   # v5.4 : appelé partout où sync_signature l'est (stamp, --sync, kits légers)
+  [ -d "$R/.git" ] && gitignore_state "$R"
   return 0
 }
 
 # ── Hooks du dépôt (auto-effaçants en local, cloud-aware) ──────────────
+# Hooks GLOBAUX recopiés dans le kit (même logique, une seule source) + auto-retrait local quand le global est actif.
+copy_global_hook(){ # $1 = nom du hook dans ~/.claude/hooks
+  local G="$SRC/hooks/$1" D="$DIR/.claude/hooks/$1"
+  if [ ! -f "$G" ]; then warn "~/.claude/hooks/$1 introuvable — hook NON posé (relance install-claude-system.sh puis --sync)"; return 0; fi
+  { head -1 "$G"
+    echo "# Copie du hook global (kit init-project v5.4). Auto-retrait : si le hook GLOBAL est présent ET ENREGISTRÉ, et qu'on"
+    echo "# n'est PAS en cloud, il s'en charge (pas de double contrôle) — sauf délégation explicite (CLAUDE_GATE_DELEGATE)."
+    printf '%s\n' "[ -z \"\${CLAUDE_GATE_DELEGATE:-}\" ] && [ \"\${CLAUDE_CODE_REMOTE:-}\" != \"true\" ] && [ -f \"\$HOME/.claude/hooks/$1\" ] && grep -q '$1' \"\$HOME/.claude/settings.json\" 2>/dev/null && exit 0"
+    tail -n +2 "$G"; } > "$D"
+  chmod +x "$D"; return 0
+}
+copy_global_script(){ # $1 = nom du script dans ~/.claude/scripts → .claude/scripts du kit (utilisable en cloud)
+  [ -f "$SRC/scripts/$1" ] || { warn "~/.claude/scripts/$1 introuvable (relance install-claude-system.sh puis --sync)"; return 0; }
+  mkdir -p "$DIR/.claude/scripts"; cp "$SRC/scripts/$1" "$DIR/.claude/scripts/$1"; chmod +x "$DIR/.claude/scripts/$1"; return 0
+}
 write_hooks(){
-cat > "$DIR/.claude/hooks/guard-pretool.sh" << '__G__'
-#!/bin/bash
-# PreToolUse — bloque une écriture violant .claude/guard-rules.tsv (exit 2).
-# Auto-retrait : si le hook GLOBAL est présent ET ENREGISTRÉ dans settings.json, et qu'on n'est PAS en cloud.
-[ "${CLAUDE_CODE_REMOTE:-}" != "true" ] && [ -f "$HOME/.claude/hooks/guard-pretool.sh" ] && grep -q 'guard-pretool.sh' "$HOME/.claude/settings.json" 2>/dev/null && exit 0
-INPUT=$(cat); FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty'); [ -z "$FILE" ] && exit 0
-CONTENT=$(printf '%s' "$INPUT" | jq -r '.tool_input.content // .tool_input.new_string // empty'); [ -z "$CONTENT" ] && exit 0
-RULES="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/guard-rules.tsv"; [ -f "$RULES" ] || exit 0
-TMP=$(mktemp); printf '%s' "$CONTENT" > "$TMP"; VIOL=""
-while IFS=$'\t' read -r globs excludes regex msg; do
-  case "$globs" in ''|'#'*) continue ;; esac; [ -z "$regex" ] && continue
-  m=0; IFS=',' read -ra GL <<< "$globs"; for g in "${GL[@]}"; do g=$(echo "$g"|xargs); case "$FILE" in $g) m=1;break;; esac; done
-  [ "$m" -eq 0 ] && continue
-  if [ -n "$excludes" ] && [ "$excludes" != "-" ]; then s=0; IFS=',' read -ra EX <<< "$excludes"; for e in "${EX[@]}"; do e=$(echo "$e"|xargs); case "$FILE" in $e) s=1;break;; esac; done; [ "$s" -eq 1 ] && continue; fi
-  grep -nE "$regex" "$TMP" >/dev/null 2>&1 && VIOL="${VIOL}
-[${msg}] lignes: $(grep -nE "$regex" "$TMP"|cut -d: -f1|paste -sd, -)"
-done < "$RULES"; rm -f "$TMP"
-[ -n "$VIOL" ] && { echo "BLOQUÉ — violations dans $FILE. Corrige AVANT d'écrire :$VIOL" >&2; exit 2; }; exit 0
-__G__
-
-cat > "$DIR/.claude/hooks/subagent-test-gate.sh" << '__T__'
-#!/bin/bash
-# SubagentStop — relance UNIQUEMENT les tests du périmètre modifié (frontend/backend/database).
-# Anti "vert menteur" : un test SAUTÉ n'est PAS réussi (bloque si skipped>0). Vérifie les migrations.
-# Anti-boucle : au 2ᵉ passage (stop_hook_active) on n'arrête plus, on signale.
-# Auto-retrait si le gate GLOBAL est présent ET ENREGISTRÉ, et qu'on n'est pas en cloud.
-[ "${CLAUDE_CODE_REMOTE:-}" != "true" ] && [ -f "$HOME/.claude/hooks/subagent-test-gate.sh" ] && grep -q 'subagent-test-gate.sh' "$HOME/.claude/settings.json" 2>/dev/null && exit 0
-INPUT=$(cat)
-AGENT=$(printf '%s' "$INPUT" | jq -r '.agent_type // .subagent_type // empty')
-LOOP=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')
-case "$AGENT" in frontend|backend|database) ;; *) exit 0 ;; esac
-DIR="${CLAUDE_PROJECT_DIR:-$PWD}"; cd "$DIR" 2>/dev/null || exit 0; command -v git >/dev/null 2>&1 || exit 0
-CHANGED=$( { git diff --name-only 2>/dev/null; git diff --name-only --staged 2>/dev/null; } | sort -u ); [ -z "$CHANGED" ] && exit 0
-[ -x node_modules/.bin/biome ] && { node_modules/.bin/biome check --no-errors-on-unmatched $CHANGED >/dev/null 2>&1 || true; }
-FAIL=""; SKIPS=""
-strip(){ sed 's/\x1b\[[0-9;]*m//g'; }
-
-# ── JS/TS : vitest related PAR PAQUET modifié (jamais toute la suite du monorepo) ──
-JSF=$(printf '%s\n' "$CHANGED" | grep -E '\.(ts|tsx|js|jsx|vue)$' || true)
-if [ -n "$JSF" ]; then
-  PAIRS=""
-  for f in $JSF; do
-    d=$(dirname "$f")
-    while [ "$d" != "." ] && [ "$d" != "/" ] && [ ! -f "$d/package.json" ]; do d=$(dirname "$d"); done
-    [ -f "$d/package.json" ] || d="."
-    if [ "$d" = "." ]; then PAIRS="${PAIRS}.::${f}"$'\n'; else PAIRS="${PAIRS}${d}::${f#$d/}"$'\n'; fi
-  done
-  for pd in $(printf '%s' "$PAIRS" | sed 's/::.*//' | sort -u); do
-    REL=""; while IFS= read -r pr; do [ -z "$pr" ] && continue; [ "${pr%%::*}" = "$pd" ] && REL="$REL ${pr#*::}"; done <<< "$PAIRS"
-    [ -z "$REL" ] && continue
-    OUT=$( cd "$pd" 2>/dev/null && { if [ -x node_modules/.bin/vitest ]; then node_modules/.bin/vitest related --run --passWithNoTests $REL; \
-      elif command -v pnpm >/dev/null 2>&1; then pnpm exec vitest related --run --passWithNoTests $REL; else exit 0; fi; } 2>&1 ) \
-      || FAIL="${FAIL}
-=== VITEST $pd (échec) ===
-$(printf '%s' "$OUT"|strip|tail -25)"
-    SK=$(printf '%s' "$OUT" | strip | grep -E '^[[:space:]]*Tests[[:space:]]' | grep -oE '[0-9]+ skipped' | grep -oE '[0-9]+' | tail -1)
-    [ -n "$SK" ] && [ "$SK" -gt 0 ] && SKIPS="$SKIPS ${pd}:${SK}"
-  done
-fi
-
-# ── PHP : Pest/PHPUnit sur le périmètre ──
-if printf '%s\n' "$CHANGED" | grep -qE '\.php$'; then
-  if [ -x backend/vendor/bin/pest ]; then OUT=$( cd backend && vendor/bin/pest --compact 2>&1 ) || FAIL="${FAIL}
-=== PEST (échec) ===
-$(printf '%s' "$OUT"|strip|tail -25)"; fi
-fi
-
-# ── Migrations (agent database, ou fichier de migration touché) ──
-if [ "$AGENT" = "database" ] || printf '%s\n' "$CHANGED" | grep -qiE '(migrat|/db/|\.sql$|schema\.(ts|prisma))'; then
-  for m in $(printf '%s\n' "$CHANGED" | grep -E '\.sql$' || true); do
-    [ -f "$m" ] || continue
-    grep -q '^-- migrate:up'   "$m" 2>/dev/null || FAIL="${FAIL}
-=== MIGRATION $m : '-- migrate:up' manquant ==="
-    grep -q '^-- migrate:down' "$m" 2>/dev/null || FAIL="${FAIL}
-=== MIGRATION $m : '-- migrate:down' manquant (migration NON réversible) ==="
-    command -v squawk >/dev/null 2>&1 && { OUT=$(squawk "$m" 2>&1) || FAIL="${FAIL}
-=== SQUAWK $m ===
-$(printf '%s' "$OUT"|strip|tail -15)"; }
-  done
-  if [ -n "${DATABASE_URL:-}" ] && command -v dbmate >/dev/null 2>&1; then
-    OUT=$(dbmate up 2>&1 && dbmate down 2>&1 && dbmate up 2>&1) || FAIL="${FAIL}
-=== DBMATE up→down→up (réversibilité non prouvée) ===
-$(printf '%s' "$OUT"|strip|tail -20)"
-  fi
-fi
-
-# ── Verdict ──
-[ -n "$SKIPS" ] && FAIL="${FAIL}
-=== TESTS SAUTÉS (un test sauté n'est PAS réussi) :$SKIPS ==="
-if [ -n "$FAIL" ]; then
-  if [ "$LOOP" = "true" ]; then
-    jq -cn --arg m "Gate : échec PERSISTANT après une 1ʳᵉ correction — je n'arrête plus la boucle, à toi de trancher.$(printf '%s' "$FAIL"|tail -c 2500)" '{systemMessage:$m}'
-  else
-    jq -cn --arg r "Périmètre en ÉCHEC — ne marque pas terminé, corrige puis relance.$(printf '%s' "$FAIL"|tail -c 3000)" '{decision:"block",reason:$r}'
-  fi
-fi
-exit 0
-__T__
+copy_global_hook guard-pretool.sh        # guard-rules.tsv + tests verrouillés (tdd.sh)
+copy_global_hook subagent-test-gate.sh   # gate : fin d'agent (SubagentStop) + fin de tour du thread principal (Stop)
+copy_global_hook guard-read.sh           # PROJECT_CONTEXT.md lu par section
+copy_global_hook subagent-metrics.sh     # durée + jetons → .claude/metrics.tsv
+copy_global_script tdd.sh
+copy_global_script metrics-report.sh
 
 cat > "$DIR/.claude/hooks/session-start.sh" << '__S__'
 #!/bin/bash
@@ -667,15 +814,16 @@ ${LOG}"
 ${STATE}"
 CTX="${CTX}
 
-Rappel : protocole v5 (classer trivial/feature, lire le tier, charger le skill avant de coder). Outil manquant = le signaler, ne pas contourner."
+Rappel : protocole v5.4 — classer (triviale / petite-moyenne = tu écris / grande = contrat + zones en parallèle), skill de la stack avant de coder, TDD vérifié (bash .claude/scripts/tdd.sh red → done), reviewer en contexte propre. PROJECT_CONTEXT.md se lit par section. Outil manquant = le signaler, ne pas contourner."
 jq -cn --arg c "$CTX" '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$c}}'
 exit 0
 __S__
 write_nosig_hook
+write_pdlog_hook
 chmod +x "$DIR/.claude/hooks/"*.sh
 }
 write_hooks
-ok "hooks (guard · gate · session-start) — auto-effaçants en local, cloud-aware"
+ok "hooks (guard · gate · session-start · blocages mode auto) — auto-effaçants en local, cloud-aware"
 [ "$TOPO" = "workspace" ] && { write_gate_v2 "$DIR/.claude/hooks"; ok "gate workspace (lit workspace.json · git -C par dépôt · outil manquant = signalé)"; }
 
 # ── setup-cloud.sh (bootstrap outillage, stack-aware) ─────────────────
@@ -683,6 +831,43 @@ if [ "$TOPO" = "workspace" ]; then
   write_setup_cloud_v2 "$DIR/.claude/scripts"
   ok "setup-cloud.sh (multi-manifeste : npm/pnpm/yarn par dépôt · composer install Laravel · rien de lourd en --quick)"
 else
+# Blocs insérés TELS QUELS dans setup-cloud.sh (heredocs entre apostrophes : aucune expansion ici).
+JS_MORE_DEPS=$(cat << 'XDEPS'
+# yarn / bun (fréquents en Expo) quand il n'y a ni pnpm-lock ni package-lock
+if [ ! -f pnpm-lock.yaml ] && [ ! -f package-lock.json ] && [ -f package.json ]; then
+  if [ -f yarn.lock ]; then
+    command -v yarn >/dev/null 2>&1 || corepack enable >/dev/null 2>&1
+    if command -v yarn >/dev/null 2>&1; then
+      if [ ! -d node_modules ] || [ $QUICK -eq 0 ]; then { yarn install --frozen-lockfile >/dev/null 2>&1 || yarn install --immutable >/dev/null 2>&1; } && ok "yarn install" || warn "yarn install en échec"; else ok "node_modules présent"; fi
+    else warn "yarn non installable : dépendances non installées"; fi
+  elif [ -f bun.lock ] || [ -f bun.lockb ]; then
+    if command -v bun >/dev/null 2>&1; then
+      if [ ! -d node_modules ] || [ $QUICK -eq 0 ]; then bun install --frozen-lockfile >/dev/null 2>&1 && ok "bun install" || warn "bun install en échec"; else ok "node_modules présent"; fi
+    else warn "bun absent (projet bun) : dépendances non installées"; fi
+  fi
+fi
+XDEPS
+)
+RN_CLOUD=""
+[ "$HAS_RN" -eq 1 ] && RN_CLOUD=$(cat << 'XRN'
+# Mobile (React Native / Expo) : version de Node, appareil de test disponible (émulateur local ou EAS Simulators)
+if command -v node >/dev/null 2>&1; then NV=$(node -p 'process.versions.node' 2>/dev/null); NM=${NV%%.*}
+  case "$NM" in ''|*[!0-9]*) ;; *) [ $((NM % 2)) -eq 1 ] && warn "node $NV : version impaire, non supportée par Expo (SDK 58 : 22.13+, 24.3+ ou 26+)";; esac
+fi
+DEV=""
+if command -v adb >/dev/null 2>&1 && adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then DEV="android-local"; ok "Android : émulateur ou appareil local détecté (adb)"; fi
+if [ $QUICK -eq 0 ]; then
+  # Vérification réelle (/setup) : marche avec `eas login` en local comme avec EXPO_TOKEN en cloud
+  R=$(timeout 90 npx --yes eas-cli@latest simulator:availability --json 2>/dev/null | tr -d ' \n')
+  case "$R" in
+    *'"available":true'*)  DEV="$DEV eas"; ok "EAS Simulators accessibles (iOS et Android ; payant : session bornée, toujours arrêtée)" ;;
+    *'"available":false'*) warn "EAS Simulators indisponibles pour ce compte Expo (offre EAS payante requise)" ;;
+    *) warn "EAS Simulators : accès non vérifié (pas de connexion Expo — eas login en local, EXPO_TOKEN en cloud — ou réseau)" ;;
+  esac
+elif [ -n "${EXPO_TOKEN:-}" ]; then DEV="$DEV eas"; ok "EXPO_TOKEN défini : EAS Simulators utilisables (accès vérifiable avec /setup)"; fi
+[ -z "$DEV" ] && warn "aucun appareil de test détecté : tests Jest uniquement — écrire « interface non vérifiée sur appareil »"
+XRN
+)
 cat > "$DIR/.claude/scripts/setup-cloud.sh" << __CLOUD__
 #!/bin/bash
 # setup-cloud.sh — prépare une session cloud (ou machine neuve). Idempotent. Rien dans ~/.claude.
@@ -707,6 +892,8 @@ if [ -f pnpm-lock.yaml ] && command -v pnpm >/dev/null 2>&1; then
 elif [ -f package-lock.json ] && command -v npm >/dev/null 2>&1; then
   [ ! -d node_modules ] && { npm ci >/dev/null 2>&1 && ok "npm ci" || warn "npm ci en échec"; } || ok "node_modules présent"
 fi
+${JS_MORE_DEPS}
+${RN_CLOUD}
 $( [ "$HAS_FASTAPI" -eq 1 ] && echo '[ -f requirements.txt ] && command -v pip >/dev/null 2>&1 && { pip install -q -r requirements.txt >/dev/null 2>&1 && ok "pip install" || warn "pip install en échec"; }' )
 exit 0
 __CLOUD__
@@ -753,6 +940,7 @@ if [ "$SYNC" -eq 1 ]; then
   echo ""; ok "--sync terminé : kit rafraîchi, personnalisations et fichiers projet préservés."
   [ "$PRESERVED" -gt 0 ] && echo -e "  ${YELLOW}$PRESERVED${NC} fichier(s) personnalisé(s) non touché(s) (voir les *.global-v5 pour comparer ; --force pour écraser)."
   sync_signature "$DIR"
+  merge_mobile_rules "$DIR/.claude/guard-rules.tsv"
   per_repo_kits
   if [ "$TOPO" = "workspace" ]; then
     echo -e "  Workspace sans .git : le .claude/ racine est LOCAL (pas de commit racine)."
@@ -760,39 +948,14 @@ if [ "$SYNC" -eq 1 ]; then
   else
     echo -e "  Pense à committer le .claude/ mis à jour."
   fi
+  rn_project_files "$DIR"
+  rn_hint
   echo ""; exit 0
 fi
 
 # ── guard-rules.tsv (stack) ───────────────────────────────────────────
-emit_rules(){
-  local T=$'\t'
-    echo "# guard-rules.tsv — 1 ligne = 1 invariant bloquant (hook PreToolUse)"
-    echo "# GLOBS_INCLUS<TAB>GLOBS_EXCLUS(- si aucun)<TAB>REGEX(grep -E)<TAB>MESSAGE"
-    printf '%s\n' "*${T}*.md,*.env.example,*node_modules*${T}(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36})${T}SECRET: clé/credential en dur → variable d'env + config"
-    if [ "$HAS_VUE$HAS_NEXT$HAS_REACT$HAS_HONO$HAS_NITRO" != "00000" ]; then
-      printf '%s\n' "*.ts,*.tsx,*.vue${T}*.d.ts,*node_modules*,*.config.ts${T}(:[[:space:]]*any([^a-zA-Z]|\$)|as any)${T}TS: 'any' interdit → type strict ou unknown + type guard"
-    fi
-    [ "$HAS_VUE" -eq 1 ] && printf '%s\n' "*.vue${T}*node_modules*${T}export default defineComponent${T}VUE: Options API interdite → <script setup lang=\"ts\">"
-    [ "$HAS_NEXT" -eq 1 ] && printf '%s\n' "*.tsx,*.jsx${T}*node_modules*${T}dangerouslySetInnerHTML${T}NEXT/React: dangerouslySetInnerHTML = XSS → sanitize ou évite ; secret jamais côté client"
-    [ "$HAS_RN" -eq 1 ] && printf '%s\n' "*.tsx,*.ts${T}*node_modules*,*.web.*${T}(localStorage|window\\.document|document\\.)${T}RN: DOM/localStorage inexistant en natif → AsyncStorage / API RN"
-    if [ "$HAS_NITRO" -eq 1 ] || [ "$HAS_HONO" -eq 1 ]; then
-      printf '%s\n' "*/server/*.ts,*/src/routes/*.ts${T}*node_modules*${T}process\\.env\\.${T}NODE: process.env dans un handler → config typée / useRuntimeConfig"
-    fi
-    [ "$HAS_DRIZZLE" -eq 1 ] && printf '%s\n' "*.ts${T}*node_modules*,*/db/*,*/utils/*,*/lib/*${T}new[[:space:]]+(PrismaClient|Pool)\\(${T}DB: client réinstancié → singleton (utils/db)"
-    [ "$HAS_DRIZZLE" -eq 1 ] && printf '%s\n' "*.ts${T}*node_modules*${T}sql\\.raw\\(${T}DRIZZLE: sql.raw avec input = injection → query builder / paramétrage"
-    if [ "$HAS_LARAVEL" -eq 1 ]; then
-      printf '%s\n' "*.php${T}*vendor*${T}\\\$guarded[[:space:]]*=[[:space:]]*\\[[[:space:]]*\\]${T}PHP: \$guarded=[] → \$fillable explicite"
-      printf '%s\n' "*.php${T}*/config/*,*vendor*${T}[^_a-zA-Z]env\\(${T}PHP: env() hors config/ → config('xxx.yyy')"
-      printf '%s\n' "*.php${T}*vendor*${T}response\\(\\)->json\\(${T}PHP: response()->json() → new JsonResponse(\$data, \$code)"
-    fi
-    if [ "$HAS_PY" -eq 1 ] || [ "$HAS_FASTAPI" -eq 1 ]; then
-      printf '%s\n' "*.py${T}*venv*,*/.venv/*,*/tests/*${T}except[[:space:]]*:${T}PY: except nu → capture une exception précise"
-      printf '%s\n' "*.py${T}*venv*,*/.venv/*${T}verify[[:space:]]*=[[:space:]]*False${T}PY: verify=False (TLS off) interdit"
-    fi
-  return 0
-}
 RULES="$DIR/.claude/guard-rules.tsv"
-if [ -f "$RULES" ]; then warn "guard-rules.tsv existant — conservé"; else
+if [ -f "$RULES" ]; then warn "guard-rules.tsv existant — conservé"; merge_mobile_rules "$RULES"; else
   emit_rules > "$RULES"
   ok "guard-rules.tsv ($(grep -vc '^#' "$RULES" | xargs) règles selon la stack)"
 fi
@@ -878,13 +1041,16 @@ emit_settings(){ cat << 'EOF'
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "attribution": {"commit":"","pr":""},
   "permissions": {
-    "ask": ["Bash(git push:*)","Bash(git reset --hard:*)","Bash(rm:*)","Bash(drizzle-kit push:*)","Bash(dbmate drop:*)","Bash(dbmate down:*)","Bash(dropdb:*)","Bash(pnpm publish:*)","Bash(docker compose down:*)","Bash(ssh:*)"],
+    "ask": ["Bash(npm publish:*)","Bash(pnpm publish:*)","Bash(pnpm changeset publish:*)","Bash(ssh:*)","Bash(scp:*)","Bash(rsync:*)","Bash(drizzle-kit push:*)","Bash(eas submit:*)","Bash(npx eas-cli submit:*)","Bash(eas update --branch production:*)","Bash(eas update --channel production:*)","Bash(docker compose down -v:*)","Bash(docker compose down --volumes:*)","Bash(bash .claude/scripts/tdd.sh unlock:*)","Bash(.claude/scripts/tdd.sh unlock:*)","Bash(bash ~/.claude/scripts/tdd.sh unlock:*)","Bash(~/.claude/scripts/tdd.sh unlock:*)","Bash(rm .claude/state/tdd-lock:*)","Bash(rm -f .claude/state/tdd-lock:*)"],
     "deny": ["Read(./.env)","Read(./**/.env)","Read(./**/.env.local)","Read(./**/.env.production)"]
   },
   "hooks": {
     "SessionStart": [{"matcher":"startup|resume|clear|compact","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\"","timeout":600}]}],
-    "PreToolUse": [{"matcher":"Write|Edit|MultiEdit","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-pretool.sh\"","timeout":30}]},{"matcher":"Bash","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-no-claude-signature.sh\"","timeout":30}]}],
-    "SubagentStop": [{"matcher":"","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-test-gate.sh\"","timeout":600}]}]
+    "PreToolUse": [{"matcher":"Write|Edit|MultiEdit","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-pretool.sh\"","timeout":30}]},{"matcher":"Bash","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-no-claude-signature.sh\"","timeout":30}]},{"matcher":"Read","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-read.sh\"","timeout":30}]}],
+    "SubagentStop": [{"matcher":"","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-test-gate.sh\"","timeout":600},{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-metrics.sh\"","timeout":30}]}],
+    "Stop": [{"matcher":"","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-test-gate.sh\"","timeout":600}]}],
+    "SessionEnd": [{"matcher":"","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-metrics.sh\"","timeout":30}]}],
+    "PermissionDenied": [{"matcher":".*","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/permission-denied-log.sh\"","timeout":30}]}]
   }
 }
 EOF
@@ -899,6 +1065,7 @@ if [ "$TOPO" != "workspace" ]; then
 if [ -f "$DIR/.gitignore" ]; then
   grep -q '.claude/worktrees' "$DIR/.gitignore" 2>/dev/null || printf '\n# Claude Code\n.claude/worktrees/\n.claude/settings.local.json\n.claude/**/*.global-v5\nISSUES.log\n' >> "$DIR/.gitignore"
 else printf '# Claude Code\n.claude/worktrees/\n.claude/settings.local.json\n.claude/**/*.global-v5\nISSUES.log\n' > "$DIR/.gitignore"; fi
+gitignore_state "$DIR"
 fi
 
 per_repo_kits
@@ -921,4 +1088,6 @@ echo -e "  3. Quand le système global évolue :  ~/.claude/scripts/init-project
 fi
 echo ""
 
+rn_project_files "$DIR"
+rn_hint
 # INIT_EOF_MARKER
