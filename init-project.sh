@@ -971,69 +971,238 @@ ws_section(){ # $1 = fichier (workspace : liste des dépôts + règle git)
   return 0
 }
 
+# ── Fichiers de référence (v5.4) : CLAUDE.md (règles courtes, chaque tour) · PROJECT_CONTEXT.md (référence stable,
+#    lue par section, mode d'emploi pour l'assistant en § 0) · PROJECT_STATE.md (avancement, injecté au démarrage).
+#    Gabarits en heredoc QUOTÉ (aucune expansion) puis jetons @@…@@ remplacés. Jamais écrasés s'ils existent.
+fill_tpl(){ # $1 = fichier : remplace les jetons du gabarit
+  local t; t=$(cat "$1")
+  t=${t//@@NAME@@/$NAME}; t=${t//@@TD@@/$TIER_DOM}; t=${t//@@TC@@/$TIER_CODE}; t=${t//@@N@@/$NFILES}
+  t=${t//@@DATE@@/$(date '+%Y-%m-%d %H:%M')}
+  printf '%s\n' "$t" > "$1"
+}
+
 # ── PROJECT_CONTEXT.md ────────────────────────────────────────────────
 if [ ! -f "$DIR/PROJECT_CONTEXT.md" ]; then
-cat > "$DIR/PROJECT_CONTEXT.md" << EOF
-# CONTEXT — $NAME
-<!-- Lu À LA DEMANDE par les agents. Le détail lourd (schéma, routes) va ici, pas dans CLAUDE.md. -->
+cat > "$DIR/PROJECT_CONTEXT.md" << '__CTX__'
+# CONTEXT — @@NAME@@
 
-tier_domaine: $TIER_DOM      # lean | standard | complexe | critique  (sensibilité : paiement/auth/PII/multi-tenant)
-tier_codebase: $TIER_CODE    # nouveau | actif | legacy  (legacy = modifs massives interdites par défaut)
-<!-- Proposés automatiquement ($NFILES fichiers détectés). CORRIGE si besoin — ils pilotent effort/sévérité/modèle. -->
+tier_domaine: @@TD@@      # lean | standard | complexe | critique  (sensibilité : paiement / auth / données perso / multi-tenant)
+tier_codebase: @@TC@@    # nouveau | actif | legacy  (legacy = pas de modification en masse, plan par étapes)
+<!-- Proposés automatiquement (@@N@@ fichiers détectés). CORRIGE si besoin : le tier décide quels agents interviennent. -->
 
-## Produit
-<!-- Une phrase : pour qui, quoi, pourquoi. -->
-## Terminologie · Règles métier · Flows · Design system · Schéma/routes
-<!-- À remplir. -->
-EOF
+## 0. Mode d'emploi (pour l'assistant — à lire avant de lire ou d'écrire ce fichier)
+**Rôle des trois fichiers** — une information n'a qu'une place :
+- `CLAUDE.md` : règles de travail courtes, chargées à chaque tour (stack, commandes, conventions, invariants).
+- `PROJECT_CONTEXT.md` (ce fichier) : la RÉFÉRENCE stable — ce qui reste vrai d'une session à l'autre.
+- `PROJECT_STATE.md` : l'avancement (en cours, fait, bloquant, prochaine action). Jamais ici.
+
+**Lire** : par section, jamais en entier. `grep -n '^## ' PROJECT_CONTEXT.md` donne la table ; lis seulement les
+sections utiles (Read avec offset = ligne du titre, limit = jusqu'au titre suivant). Un hook refuse la lecture
+intégrale au-delà de 300 lignes.
+
+| Tâche | Sections à lire |
+|---|---|
+| Nouvelle feature (cadrage, critères Given/When/Then) | 1, 2, 3, 5 |
+| Backend / API | 3, 7, 8, 11, 13 |
+| Frontend / mobile | 4, 5, 8, 12, 13 |
+| Base de données / migrations | 3, 7, 10, 13 |
+| Paiement, e-mail, services tiers | 3, 9, 11 |
+| Revue, sécurité | 3, 11 |
+| Déploiement, CI | 13, 14 |
+
+**Écrire** (tu tiens ce fichier à jour, l'humain valide) :
+1. Garde les titres `## N. …` exactement (numéro et nom) : agents et hooks s'y repèrent. Détaille avec des `###`.
+2. Une information = un seul endroit. Mets à jour la ligne existante au lieu d'ajouter une variante ; supprime ce
+   qui est devenu faux.
+3. Factuel et vérifiable : chemins de fichiers, noms exacts (tables, routes, composants, variables), valeurs. Des
+   listes et des tableaux, pas de prose.
+4. Inconnu ou ambigu → `TODO(question): …` dans la section, et la question dans § 15. Ne jamais supposer ni inventer.
+5. Règle métier découverte en codant → § 3 avec un identifiant (`RM-07`) ; décision durable → § 10. Dis-le dans ton
+   résumé de fin de tâche.
+6. Taille : vise moins de 300 lignes au total. Une section qui dépasse ~60 lignes → déplace le détail dans
+   `docs/<sujet>.md` et laisse ici 3 lignes de résumé + le lien.
+7. Secrets : jamais de valeur (clé, mot de passe, URL avec identifiants) — seulement le NOM de la variable.
+
+**Tier** : relis les deux lignes `tier_*` en tête. Une feature qui touche auth, paiement, données perso ou crée un
+nouveau modèle de données passe en **critique** le temps de cette feature, quel que soit le tier du projet.
+
+## 1. Produit
+- Pour qui : <!-- -->
+- Problème résolu : <!-- -->
+- Proposition de valeur (une phrase) : <!-- -->
+- Dans le périmètre : <!-- -->
+- Hors périmètre (explicitement) : <!-- -->
+
+## 2. Utilisateurs & rôles
+| Rôle | Peut | Ne peut pas |
+|---|---|---|
+| <!-- visiteur --> | | |
+
+## 3. Règles métier
+<!-- Une règle = un identifiant, une phrase testable. Elles deviennent les critères Given/When/Then. -->
+- RM-01 : <!-- ex : une commande payée ne peut plus être modifiée, seulement annulée avec remboursement -->
+
+## 4. Terminologie
+| Terme métier | Nom dans le code | Définition |
+|---|---|---|
+| <!-- --> | | |
+
+## 5. Parcours clés
+<!-- Parcours principaux, étape par étape (écran ou route à chaque étape) — ce sont eux que couvrent les e2e. -->
+1. <!-- ex : inscription → vérification e-mail → onboarding → premier projet -->
+
+## 6. Architecture
+- Modules / dossiers et leur responsabilité : <!-- -->
+- Frontières (qui appelle qui, ce qui est interdit) : <!-- -->
+- Flux de données principal : <!-- -->
+
+## 7. Modèle de données
+<!-- Entités, champs clés, relations, contraintes (unicité, cascade, soft delete). Lien vers le schéma source. -->
+- Schéma source : <!-- ex : packages/db/schema.ts ou database/migrations/ -->
+
+## 8. API & contrats
+- Style et préfixe : <!-- REST /api/v1 · tRPC · GraphQL -->
+- Authentification : <!-- -->
+- Format d'erreur, pagination, versionnement : <!-- -->
+- Types / schémas partagés (le contrat) : <!-- ex : packages/contracts/ -->
+
+## 9. Intégrations externes
+| Service | Usage | Mode test / sandbox | Variables (noms seulement) |
+|---|---|---|---|
+| <!-- agrégateur de paiement, e-mail, stockage… --> | | | |
+
+## 10. Décisions d'architecture
+<!-- AAAA-MM-JJ — décision — pourquoi — alternative écartée. Ne pas réécrire l'histoire : une décision
+     annulée est barrée et remplacée par une nouvelle ligne. -->
+- <!-- -->
+
+## 11. Sécurité & données sensibles
+- Données personnelles traitées et où : <!-- -->
+- Règles d'accès (qui voit quoi, isolation multi-tenant) : <!-- -->
+- Secrets (noms des variables, où ils vivent) : <!-- -->
+- Exigences de conformité : <!-- RGPD, PCI (via l'agrégateur), etc. -->
+
+## 12. UI, design system & mobile
+- Tokens (couleurs, typo, espacements) et où ils sont définis : <!-- -->
+- Composants de base à réutiliser (ne pas en recréer) : <!-- -->
+- Accessibilité, responsive, thèmes : <!-- -->
+- Mobile (si applicable) : <!-- Expo SDK, navigation, stockage sécurisé, hors-ligne -->
+
+## 13. Exécution des contrôles
+<!-- Lu par les agents de code et le gate. Dis ce qui tourne OÙ, pour ne pas lancer deux fois la même chose. -->
+- Tests ciblés (local, lancés par le gate) : <!-- ex : pnpm exec vitest related <fichiers> -->
+- Verrou des tests : <!-- ex : VITEST_LOCK=/tmp/<projet>-vitest.lock (une seule exécution à la fois) -->
+- Contrôles lourds et où ils tournent (CONTROLES_LOURDS) : <!-- ex : typecheck, lint global, suite complète, build → CI -->
+- Base de test / données de seed : <!-- ex : DATABASE_URL de test, commande de seed -->
+- E2E : <!-- outil, commande, environnement visé -->
+
+## 14. Environnements & déploiement
+| Env | URL | Déploiement | Qui valide |
+|---|---|---|---|
+| dev | | | |
+| staging | | | |
+| prod | | | |
+- CI : <!-- fichier de workflow et ce qu'il lance réellement -->
+
+## 15. Questions ouvertes
+<!-- TODO(question) en attente d'une réponse humaine. Retire la ligne une fois tranchée et reporte la réponse
+     dans la bonne section. -->
+- (aucune)
+__CTX__
+fill_tpl "$DIR/PROJECT_CONTEXT.md"
 [ "$TOPO" = "workspace" ] && ws_section "$DIR/PROJECT_CONTEXT.md"
-ok "PROJECT_CONTEXT.md (tier proposé : $TIER_DOM / $TIER_CODE)"
-else warn "PROJECT_CONTEXT.md existant — conservé"; fi
+ok "PROJECT_CONTEXT.md (tier proposé : $TIER_DOM / $TIER_CODE · mode d'emploi assistant en § 0)"
+else warn "PROJECT_CONTEXT.md existant — conservé (gabarit v5.4 : voir README § Fichiers de référence)"; fi
 
 # ── PROJECT_STATE.md ──────────────────────────────────────────────────
-[ -f "$DIR/PROJECT_STATE.md" ] || { cat > "$DIR/PROJECT_STATE.md" << EOF
-# STATE — $NAME
-Updated: $(date '+%Y-%m-%d %H:%M') | Session: init
+if [ ! -f "$DIR/PROJECT_STATE.md" ]; then
+cat > "$DIR/PROJECT_STATE.md" << '__STATE__'
+# STATE — @@NAME@@
+Updated: @@DATE@@ | Session: init
+<!-- Injecté au démarrage de chaque session — SEULS LES ~4 000 PREMIERS CARACTÈRES : le plus important en haut.
+     Règles : une ligne par entrée, factuelle, avec fichier / PR / commande si utile. 🔄 Active ≤ 5 entrées.
+     ✅ Done : les 10 dernières ; le reste part dans docs/STATE-ARCHIVE.md. Pas de détail technique ici : ce qui
+     reste vrai durablement va dans PROJECT_CONTEXT.md (§ 3 règles métier, § 10 décisions). -->
 
-## ✅ Done
-- (rien encore)
+## 🎯 Objectif courant
+- <!-- le jalon en cours, en une phrase, + échéance si elle existe -->
+
+## ⏭️ Reprise (la prochaine session commence ici)
+- <!-- où on s'est arrêté · prochaine action concrète · commande à relancer -->
+
 ## 🔄 Active
 - (rien encore)
-## 📋 Queue
-- (à remplir)
-## 🏗️ Decisions
-- (à remplir)
-## ⚠️ Known issues
+
+## ⚠️ Known issues / bloquants
 - Aucun
-EOF
-ok "PROJECT_STATE.md"; }
+
+## 📋 Queue (par priorité)
+1. (à remplir)
+
+## 🏗️ Decisions récentes (AAAA-MM-JJ — décision — pourquoi ; les durables migrent dans PROJECT_CONTEXT § 10)
+- (à remplir)
+
+## ✅ Done (10 dernières, plus récente en haut)
+- (rien encore)
+__STATE__
+fill_tpl "$DIR/PROJECT_STATE.md"
+ok "PROJECT_STATE.md"
+fi
 
 # ── CLAUDE.md projet ──────────────────────────────────────────────────
-[ -f "$DIR/CLAUDE.md" ] || { cat > "$DIR/CLAUDE.md" << EOF
-# $NAME
+if [ ! -f "$DIR/CLAUDE.md" ]; then
+cat > "$DIR/CLAUDE.md" << '__CLAUDEMD__'
+# @@NAME@@
+<!-- Chargé à CHAQUE tour et dans chaque agent : reste court (~80 lignes). Le détail va dans PROJECT_CONTEXT.md,
+     l'avancement dans PROJECT_STATE.md. Ici : seulement ce qui doit être vrai à chaque ligne de code écrite. -->
 
 ## Fichiers de référence
-- PROJECT_STATE.md → où on en est (injecté au démarrage).
-- PROJECT_CONTEXT.md → référence + **tier** (tier_domaine × tier_codebase) lus par l'orchestration.
+- `PROJECT_STATE.md` — où on en est. Injecté au démarrage : ne le relis pas, mets-le à jour.
+- `PROJECT_CONTEXT.md` — référence du projet (métier, architecture, contrôles) + **tier**. Se lit PAR SECTION :
+  `grep -n '^## ' PROJECT_CONTEXT.md`, puis Read avec offset/limit. Sa section 0 explique comment le tenir à jour.
+- `.claude/guard-rules.tsv` — invariants vérifiés mécaniquement avant chaque écriture.
 
 ## Protocole
-Le PROTOCOLE ORCHESTRATION V5 (CLAUDE.md global en local ; sinon rappelé par le hook SessionStart)
-s'applique par défaut : classer trivial/feature, lire le tier, charger le skill avant de coder,
-TDD backend / exemples+contract+ux pour l'UI, review sur diff, finale mesure + apprentissage.
+Le PROTOCOLE ORCHESTRATION V5 (v5.4) s'applique à toute demande (CLAUDE.md global ; en cloud, rappelé au démarrage) :
+classer par taille (triviale → direct · petite/moyenne → le thread principal écrit · grande → contrat + zones en
+parallèle) · le tier décide des agents · skill de la stack lu avant de coder · TDD vérifié
+(`bash .claude/scripts/tdd.sh red` → `done`) · reviewer indépendant · gates automatiques en fin d'agent et de tour.
 
 ## Stack
-<!-- complète : frontend / backend / DB / tests -->
+- Frontend : <!-- framework + version, UI kit, gestion d'état -->
+- Backend : <!-- framework + version -->
+- Base de données : <!-- moteur + ORM / outil de migrations -->
+- Mobile : <!-- Expo SDK / React Native — supprimer si sans objet -->
+- Tests : <!-- runner unitaire · e2e -->
+- Paquets : <!-- pnpm / npm / yarn / composer -->
 
-## INVARIANTS (vérifiés par hook — .claude/guard-rules.tsv)
-1. <!-- ex : auth via X, jamais Y -->
+## Commandes
+- Dev : `…` · Tests ciblés : `…` · Typecheck : `…` · Lint : `…` · Build : `…`
+<!-- Ce qui tourne en local vs en CI, verrou des tests : PROJECT_CONTEXT § 13 « Exécution des contrôles ». -->
 
-${SIG_TEXT}
+## Conventions (celles sur lesquelles un nouveau dev se tromperait — 6 max)
+- Arborescence : <!-- où vont features, composants, services, tests -->
+- Nommage : <!-- fichiers, composants, routes, tables -->
+- <!-- ex : une feature = un dossier src/features/<nom>/ (ui, domain, api, tests) -->
 
-## État du projet
-Après chaque modif significative → maj PROJECT_STATE.md (✅/🔄/📋/🏗️/⚠️, entrées concises).
-EOF
+## INVARIANTS (jamais violés — mécanisés dans .claude/guard-rules.tsv quand c'est possible)
+1. <!-- ex : tout appel réseau passe par le client API typé, jamais fetch direct -->
+2. <!-- ex : montants en entiers (centimes / plus petite unité), jamais en float -->
+3. <!-- ex : aucun secret côté client ; seulement des NOMS de variables dans le code et la doc -->
+__CLAUDEMD__
+fill_tpl "$DIR/CLAUDE.md"
+{ printf '\n%s\n' "$SIG_TEXT"
+  cat << '__CLAUDEMD2__'
+
+## Tenue des fichiers de référence
+- Après chaque changement significatif : mets à jour PROJECT_STATE.md (règles en tête du fichier).
+- Règle métier, décision durable ou piège découvert en codant : ajoute-le à la bonne section de PROJECT_CONTEXT.md
+  (règles en section 0) et signale-le dans ton résumé.
+__CLAUDEMD2__
+} >> "$DIR/CLAUDE.md"
 [ "$TOPO" = "workspace" ] && ws_section "$DIR/CLAUDE.md"
-ok "CLAUDE.md projet"; }
+ok "CLAUDE.md projet"
+fi
 
 # ── settings.json projet ──────────────────────────────────────────────
 emit_settings(){ cat << 'EOF'
