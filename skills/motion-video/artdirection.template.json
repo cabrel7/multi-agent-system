@@ -1,0 +1,52 @@
+{
+  "palette": {
+    "base": "#0B0D13",
+    "baseLift": "#111726",
+    "textPrimary": "#F2E9D8",
+    "accentWarm": "#FF6A1A",
+    "accentCool": "#2563EB",
+    "muted": "#D5D5D7"
+  },
+  "usage": {
+    "accentWarm": {
+      "maxSurfacePct": 6,
+      "glowMaxRadiusPx": 340,
+      "glowMaxAlpha": 0.34,
+      "allow": ["soulignements", "contours", "noyaux de lueur", "chiffres cles", "trait de carte"],
+      "deny": ["fond plein ecran", "texte courant"]
+    },
+    "textPrimary": {
+      "minContrastRatio": 4.5
+    }
+  },
+  "background": {
+    "system": "noyaux+blobs+grain",
+    "sweepPerScenePct": 40,
+    "gridScenesPct": 25,
+    "seedParScene": true,
+    "driftPxPerSec": 8
+  },
+  "transitions": {
+    "vocabulary": ["wipeL", "wipeR", "whip", "zoom", "maskUp"],
+    "default": "wipeL",
+    "durationSec": [0.35, 0.5]
+  },
+  "camera": {
+    "minAxesParCapture": 2,
+    "parallaxDepth": true,
+    "maxMemeEchelleLineaireConsecutif": 1
+  },
+  "type": {
+    "revealParMot": true,
+    "underlineOvershoot": true
+  },
+  "vo": {
+    "targetLufs": -16,
+    "chain": ["highpass", "afftdn", "eq", "deesser", "acompressor", "loudnorm"]
+  },
+  "qc": {
+    "blackdetectPixTh": 0.04,
+    "minWarmthScenesChaudes": 0,
+    "framesParStoryboard": "boundaries"
+  }
+}

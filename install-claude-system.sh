@@ -1,6 +1,6 @@
 #!/bin/bash
 # ══════════════════════════════════════════════════════════════════════
-# install-claude-system.sh — Système multi-agent Claude Code (v4)
+# install-claude-system.sh — Système multi-agent Claude Code (v5.3)
 #
 # NON DESTRUCTIF : fusionne ~/.claude/settings.json avec jq (préserve tes
 # réglages : hook prettier scopé, claude-mem off, scroll speed, plugins…).
@@ -12,11 +12,12 @@
 #     hooks PreToolUse (guard bloquant), SubagentStop (gate tests
 #     périmètre — frontend/backend only), SessionStart (injecte STATE)
 #   • 3 hooks (~/.claude/hooks/) : guard-pretool · subagent-test-gate · session-start
-#   • 9 agents (~/.claude/agents/) : 6 enrichis (frontmatter isolation/
-#     maxTurns/effort/cacheTtl) + 3 nouveaux (e2e-tester, regression-checker,
-#     ux-reviewer). RÉPARE au passage la corruption VS Code (tools:).
-#   • 10 skills : ui-ux, playwright, ffmpeg, performance (nouveaux) +
-#     react-ts, vue3(+design), laravel, nginx, testing(+E2E), security
+#   • 10 agents (~/.claude/agents/) : architect · database · frontend · backend ·
+#     tester · reviewer · devops · e2e-tester · regression-checker · ux-reviewer
+#     (skills préchargés via frontmatter). RÉPARE la corruption VS Code (tools:).
+#   • 21 skills (admin-surface-securisee, landing-design ajoutés) : ui-ux, playwright, ffmpeg, performance, react-ts, vue3, nextjs,
+#     react-native, laravel, fastapi, nitro, hono, drizzle, monorepo, mcp-server,
+#     temporal, nginx, testing, security
 #   • Le tester livre la SORTIE BRUTE d'exécution (anti "vert menteur")
 #
 # Prérequis : jq. Lance depuis ton home : bash install-claude-system.sh
@@ -41,12 +42,18 @@ fi
 
 echo -e "${BLUE}"
 echo "╔══════════════════════════════════════════════════════╗"
-echo "║   Système multi-agent Claude Code — installation v4  ║"
+echo "║  Système multi-agent Claude Code — installation v5.3 ║"
 echo "╚══════════════════════════════════════════════════════╝"
 echo -e "${NC}"
 
 # Dossier du repo (pour copier init-project.sh)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+# Garde d'intégrité du init-project.sh qui sera copié (AVANT toute modification de ~/.claude) : marqueur de fin + syntaxe.
+_IM="INIT_EOF"; _IM="${_IM}_MARKER"
+if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/init-project.sh" ]; then
+  { grep -q "$_IM" "$SCRIPT_DIR/init-project.sh" && bash -n "$SCRIPT_DIR/init-project.sh" 2>/dev/null; } || {
+    echo -e "${RED}✗${NC} init-project.sh INCOMPLET ou invalide (marqueur ${_IM} absent / erreur de syntaxe) — aucune modification n'a été faite. Re-télécharge-le puis relance."; exit 1; }
+fi
 
 # ── Prérequis (auto-install si absent — portable entre machines) ──────
 step "Prérequis (installation automatique si absent)"
@@ -110,7 +117,7 @@ mkdir -p "$AG" "$SK" "$HK" "$CLAUDE_DIR/commands" "$CLAUDE_DIR/scripts"
 
 # ── Backup ────────────────────────────────────────────────────────────
 step "Backup"
-BK="$CLAUDE_DIR/backup-v4-$(date +%Y%m%d-%H%M%S)"
+BK="$CLAUDE_DIR/backup-v5-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$BK"
 [ -f "$CLAUDE_DIR/settings.json" ] && cp "$CLAUDE_DIR/settings.json" "$BK/"
 [ -d "$AG" ] && cp -r "$AG" "$BK/agents" 2>/dev/null || true
@@ -120,7 +127,7 @@ ok "Backup dans $BK"
 # ══════════════════════════════════════════════════════════════════════
 # 1. HOOKS (scripts sur disque, référencés par settings.json)
 # ══════════════════════════════════════════════════════════════════════
-step "Hooks (3 scripts)"
+step "Hooks (4 scripts)"
 
 cat > "$HK/guard-pretool.sh" << '__GUARD__'
 #!/bin/bash
@@ -166,47 +173,139 @@ ok "guard-pretool.sh (blocage PreToolUse)"
 
 cat > "$HK/subagent-test-gate.sh" << '__GATE__'
 #!/bin/bash
-# SubagentStop — anti "vert menteur". Quand frontend/backend termine, relance
-# UNIQUEMENT les tests du périmètre modifié (pas toute la suite). Sur échec,
-# renvoie {"decision":"block"} pour forcer la correction avant de continuer.
+# SubagentStop — anti "vert menteur". Quand frontend/backend/database termine, relance UNIQUEMENT
+# les tests du périmètre modifié, PAR PAQUET (jamais toute la suite). Un test SAUTÉ n'est PAS réussi
+# (bloque si skipped>0). Vérifie les migrations. Anti-boucle via stop_hook_active.
 INPUT=$(cat)
 AGENT=$(printf '%s' "$INPUT" | jq -r '.agent_type // .subagent_type // empty')
-case "$AGENT" in frontend|backend) ;; *) exit 0 ;; esac
-DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
-cd "$DIR" 2>/dev/null || exit 0
+LOOP=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false')
+case "$AGENT" in frontend|backend|database) ;; *) exit 0 ;; esac
+DIR="${CLAUDE_PROJECT_DIR:-$PWD}"; cd "$DIR" 2>/dev/null || exit 0
+# Workspace (dossier SANS .git, plusieurs dépôts) : `git diff` à la racine ne verrait rien → on délègue au gate du projet
+# (kit v5.3), qui lit .claude/workspace.json et traite chaque dépôt avec `git -C`. Jamais de silence : s'il manque, on le dit.
+if [ -f ".claude/workspace.json" ]; then
+  if [ -f ".claude/hooks/subagent-test-gate.sh" ]; then printf '%s' "$INPUT" | CLAUDE_GATE_DELEGATE=1 bash ".claude/hooks/subagent-test-gate.sh"; exit 0; fi
+  printf '%s\n' '{"systemMessage":"Gate tests : workspace sans .claude/hooks/subagent-test-gate.sh — AUCUN test lancé (relance init-project.sh --sync)."}'; exit 0
+fi
 command -v git >/dev/null 2>&1 || exit 0
-CHANGED=$( { git diff --name-only 2>/dev/null; git diff --name-only --staged 2>/dev/null; } | sort -u )
+# Portée : les fichiers réellement ÉCRITS par cet agent (Write/Edit dans son journal), pas tout l'arbre modifié.
+# Repli (champ absent, journal introuvable) : `git diff`, comme avant.
+AGENT_ID=$(printf '%s' "$INPUT" | jq -r '.agent_id // empty')
+TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty')
+ATP=$(printf '%s' "$INPUT" | jq -r '.agent_transcript_path // empty')
+[ -z "$ATP" ] && [ -n "$AGENT_ID" ] && [ -n "$TRANSCRIPT" ] && ATP="${TRANSCRIPT%.jsonl}/subagents/agent-${AGENT_ID}.jsonl"
+printf '%s' "$INPUT" | jq -c 'keys' > "$HOME/.claude/hooks/.last-input-keys.json" 2>/dev/null || true
+CHANGED=""
+if [ -n "$ATP" ] && [ -f "$ATP" ]; then
+  CHANGED=$(jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and (.name=="Write" or .name=="Edit" or .name=="NotebookEdit")) | (.input.file_path // .input.notebook_path // empty)' "$ATP" 2>/dev/null \
+    | sort -u | while IFS= read -r f; do r="${f#"$DIR"/}"; [ -f "$r" ] && printf '%s\n' "$r"; done)
+  SCOPE="agent"
+fi
+if [ -z "$CHANGED" ] && [ "${SCOPE:-}" != "agent" ]; then
+  CHANGED=$( { git diff --name-only 2>/dev/null; git diff --name-only --staged 2>/dev/null; } | sort -u ); SCOPE="git"
+fi
 [ -z "$CHANGED" ] && exit 0
-FAIL=""
-# Frontend : vitest related sur les fichiers touchés
-if echo "$CHANGED" | grep -qE '^frontend/.*\.(ts|tsx|js|jsx|vue)$'; then
-  if [ -x frontend/node_modules/.bin/vitest ]; then
-    FILES=$(echo "$CHANGED" | grep -E '^frontend/.*\.(ts|tsx|js|jsx|vue)$' | sed 's#^frontend/##' | tr '\n' ' ')
-    OUT=$( cd frontend && node_modules/.bin/vitest related --run $FILES 2>&1 ) || FAIL="${FAIL}
-=== FRONTEND (échec) ===
-$OUT"
+[ -x node_modules/.bin/biome ] && { node_modules/.bin/biome check --no-errors-on-unmatched $CHANGED >/dev/null 2>&1 || true; }
+FAIL=""; SKIPS=""
+strip(){ sed 's/\x1b\[[0-9;]*m//g'; }
+
+# Garde-fous d'exécution (évite les faux rouges d'une base partagée et les attentes interminables) :
+# - verrou unique par projet : jamais deux vitest simultanés ; un verrou déjà pris = on n'attend pas, on saute (le thread
+#   principal ou le tester lance la vérification complète) ;
+# - la portée est réduite aux fichiers de l'agent : le lot lié reste petit, les tests d'intégration liés sont donc lancés aussi ;
+# - verrou pris => les fichiers vont dans une file d'attente (PENDING) que le thread principal vérifie ;
+# - durée bornée ; dépassement = « non conclu » (information), jamais un échec.
+BASE=$(basename "$DIR")
+# Verrou : VITEST_LOCK (environnement) ou `env.VITEST_LOCK` du `.claude/settings.json` du projet, sinon /tmp/<projet>-vitest.lock.
+PROJ_LOCK=$(jq -r '.env.VITEST_LOCK // empty' "$DIR/.claude/settings.json" 2>/dev/null)
+LOCK="${VITEST_LOCK:-${PROJ_LOCK:-/tmp/${BASE}-vitest.lock}}"
+GATE_TIMEOUT="${GATE_TIMEOUT:-300}"
+PROJ_ARGS=""
+PENDING="${GATE_PENDING:-/tmp/${BASE}-gate-pending.txt}"
+# Lancement protégé : flock non bloquant (code 99 si pris) + timeout.
+gate_run(){ if command -v flock >/dev/null 2>&1; then flock -n -E 99 "$LOCK" timeout "$GATE_TIMEOUT" "$@"; else timeout "$GATE_TIMEOUT" "$@"; fi; }
+
+# ── JS/TS : vitest related PAR PAQUET modifié ──
+JSF=$(printf '%s\n' "$CHANGED" | grep -E '\.(ts|tsx|js|jsx|vue)$' || true)
+if [ -n "$JSF" ]; then
+  PAIRS=""
+  for f in $JSF; do
+    d=$(dirname "$f")
+    while [ "$d" != "." ] && [ "$d" != "/" ] && [ ! -f "$d/package.json" ]; do d=$(dirname "$d"); done
+    [ -f "$d/package.json" ] || d="."
+    if [ "$d" = "." ]; then PAIRS="${PAIRS}.::${f}"$'\n'; else PAIRS="${PAIRS}${d}::${f#$d/}"$'\n'; fi
+  done
+  for pd in $(printf '%s' "$PAIRS" | sed 's/::.*//' | sort -u); do
+    REL=""; while IFS= read -r pr; do [ -z "$pr" ] && continue; [ "${pr%%::*}" = "$pd" ] && REL="$REL ${pr#*::}"; done <<< "$PAIRS"
+    [ -z "$REL" ] && continue
+    OUT=$( cd "$pd" 2>/dev/null && { if [ -x node_modules/.bin/vitest ]; then gate_run node_modules/.bin/vitest related --run --passWithNoTests $PROJ_ARGS $REL; \
+      elif command -v pnpm >/dev/null 2>&1; then gate_run pnpm exec vitest related --run --passWithNoTests $PROJ_ARGS $REL; else exit 0; fi; } 2>&1 ); RC=$?
+    # 99 = verrou pris par un autre lanceur : ce n'est pas un échec de test, on ne bloque pas l'agent.
+    if [ "$RC" -eq 99 ]; then SKIPPED_LOCK="${SKIPPED_LOCK} $pd"; { printf '# %s agent=%s\n' "$(date -Is)" "${AGENT}"; printf '%s\n' $REL; } >> "$PENDING"
+    elif [ "$RC" -eq 124 ]; then TIMEOUTS="${TIMEOUTS} $pd"
+    elif [ "$RC" -ne 0 ]; then FAIL="${FAIL}
+=== VITEST $pd (échec) ===
+$(printf '%s' "$OUT"|strip|tail -25)"; fi
+    SK=$(printf '%s' "$OUT" | strip | grep -E '^[[:space:]]*Tests[[:space:]]' | grep -oE '[0-9]+ skipped' | grep -oE '[0-9]+' | tail -1)
+    [ -n "$SK" ] && [ "$SK" -gt 0 ] && SKIPS="$SKIPS ${pd}:${SK}"
+  done
+fi
+
+# ── PHP : Pest/PHPUnit du projet composer le plus proche du fichier (plus de dossier `backend` en dur) ──
+PHPDIRS=""
+for f in $(printf '%s\n' "$CHANGED" | grep -E '\.php$' || true); do
+  d=$(dirname "$f"); while [ "$d" != "." ] && [ "$d" != "/" ] && [ ! -f "$d/composer.json" ]; do d=$(dirname "$d"); done
+  [ -f "$d/composer.json" ] && PHPDIRS="$PHPDIRS $d"
+done
+for pd in $(printf '%s\n' $PHPDIRS | sort -u); do
+  if [ -x "$pd/vendor/bin/pest" ]; then OUT=$( cd "$pd" && vendor/bin/pest --compact 2>&1 ) || FAIL="${FAIL}
+=== PEST $pd (échec) ===
+$(printf '%s' "$OUT"|strip|tail -25)"
+  elif [ -x "$pd/vendor/bin/phpunit" ]; then OUT=$( cd "$pd" && vendor/bin/phpunit 2>&1 ) || FAIL="${FAIL}
+=== PHPUNIT $pd (échec) ===
+$(printf '%s' "$OUT"|strip|tail -25)"
+  else INFO="${INFO:-} Gate : tests PHP non lancés dans ${pd} (composer install requis : vendor/bin/pest|phpunit absent)."; fi
+done
+
+# ── Migrations (agent database, ou fichier de migration touché) ──
+if [ "$AGENT" = "database" ] || printf '%s\n' "$CHANGED" | grep -qiE '(migrat|/db/|\.sql$|schema\.(ts|prisma))'; then
+  for m in $(printf '%s\n' "$CHANGED" | grep -E '\.sql$' || true); do
+    [ -f "$m" ] || continue
+    # Drizzle (dossier avec meta/_journal.json) : pas de marqueurs dbmate, la réversibilité est prouvée par les tests de migration du projet.
+    [ -f "$(dirname "$m")/meta/_journal.json" ] && continue
+    grep -q '^-- migrate:up'   "$m" 2>/dev/null || FAIL="${FAIL}
+=== MIGRATION $m : '-- migrate:up' manquant ==="
+    grep -q '^-- migrate:down' "$m" 2>/dev/null || FAIL="${FAIL}
+=== MIGRATION $m : '-- migrate:down' manquant (migration NON réversible) ==="
+    command -v squawk >/dev/null 2>&1 && { OUT=$(squawk "$m" 2>&1) || FAIL="${FAIL}
+=== SQUAWK $m ===
+$(printf '%s' "$OUT"|strip|tail -15)"; }
+  done
+  if [ -n "${DATABASE_URL:-}" ] && command -v dbmate >/dev/null 2>&1; then
+    OUT=$(dbmate up 2>&1 && dbmate down 2>&1 && dbmate up 2>&1) || FAIL="${FAIL}
+=== DBMATE up→down→up (réversibilité non prouvée) ===
+$(printf '%s' "$OUT"|strip|tail -20)"
   fi
 fi
-# Backend : Pest/PHPUnit
-if echo "$CHANGED" | grep -qE '^backend/.*\.php$'; then
-  if [ -x backend/vendor/bin/pest ]; then
-    OUT=$( cd backend && vendor/bin/pest --compact 2>&1 ) || FAIL="${FAIL}
-=== BACKEND (échec) ===
-$OUT"
-  elif [ -x backend/vendor/bin/phpunit ]; then
-    OUT=$( cd backend && vendor/bin/phpunit 2>&1 ) || FAIL="${FAIL}
-=== BACKEND (échec) ===
-$OUT"
-  fi
-fi
+
+# ── Verdict ──
+[ -n "${SKIPPED_LOCK:-}" ] && INFO="${INFO:-} Gate : un autre vitest tourne (verrou ${LOCK}) ; tests liés non lancés pour${SKIPPED_LOCK}. Fichiers mis en file : ${PENDING} (à lancer par le thread principal)."
+[ -n "${TIMEOUTS:-}" ] && INFO="${INFO:-} Gate : tests liés non conclus en ${GATE_TIMEOUT}s pour${TIMEOUTS} (pas un échec : à lancer par le thread principal)."
+
+[ -n "$SKIPS" ] && FAIL="${FAIL}
+=== TESTS SAUTÉS (un test sauté n'est PAS réussi) :$SKIPS ==="
 if [ -n "$FAIL" ]; then
-  MSG=$(printf '%s' "$FAIL" | tail -c 4000)
-  jq -cn --arg r "Les tests du périmètre modifié ÉCHOUENT. Ne considère pas la tâche terminée : corrige le code puis relance.$MSG" '{decision:"block",reason:$r}'
+  if [ "$LOOP" = "true" ]; then
+    jq -cn --arg m "Gate : échec PERSISTANT après une 1ʳᵉ correction — je n'arrête plus la boucle, à toi de trancher.$(printf '%s' "$FAIL"|tail -c 2500)" '{systemMessage:$m}'
+  else
+    jq -cn --arg r "Les tests du périmètre ÉCHOUENT. Ne considère pas la tâche terminée : corrige puis relance.$(printf '%s' "$FAIL"|tail -c 3000)" '{decision:"block",reason:$r}'
+  fi
 fi
+[ -z "$FAIL" ] && [ -n "${INFO:-}" ] && jq -cn --arg m "$INFO" '{systemMessage:$m}'
 exit 0
 __GATE__
 chmod +x "$HK/subagent-test-gate.sh"
-ok "subagent-test-gate.sh (gate périmètre, frontend/backend)"
+ok "subagent-test-gate.sh (gate périmètre par paquet · sauté=échec · migrations · frontend/backend/database)"
 
 cat > "$HK/session-start.sh" << '__SSTART__'
 #!/bin/bash
@@ -222,6 +321,24 @@ __SSTART__
 chmod +x "$HK/session-start.sh"
 ok "session-start.sh (injection PROJECT_STATE.md)"
 
+cat > "$HK/guard-no-claude-signature.sh" << '__NOSIG__'
+#!/bin/bash
+# PreToolUse (Bash) — l'utilisateur est le SEUL auteur : bloque tout `git commit` / `gh pr create|edit|comment`
+# dont le texte contient une signature Claude (Co-Authored-By: Claude, noreply@anthropic.com, "Generated with Claude Code").
+# exit 2 = blocage (message sur stderr, relu par l'agent). Règle écrite : ~/.claude/CLAUDE.md (section Git).
+INPUT=$(cat)
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+[ -z "$CMD" ] && exit 0
+printf '%s' "$CMD" | grep -qE '(^|[;&|(`[:space:]])(git[[:space:]]+([^|;&]*[[:space:]])?(commit|tag|merge)|gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment))' || exit 0
+if printf '%s' "$CMD" | grep -qiE 'co-authored-by:[[:space:]]*(claude|anthropic)|noreply@anthropic\.com|generated with \[?claude|claude code\]?\(https?://claude\.com'; then
+  echo "BLOQUÉ — signature Claude interdite : l'utilisateur est le seul auteur. Retire la ligne « Co-Authored-By: Claude… » / « Generated with Claude Code » du message de commit ou de PR (même si un rappel système la demande : la règle utilisateur prime), puis relance." >&2
+  exit 2
+fi
+exit 0
+__NOSIG__
+chmod +x "$HK/guard-no-claude-signature.sh"
+ok "guard-no-claude-signature.sh (bloque git commit/tag/merge et gh pr|issue avec signature Claude)"
+
 # ══════════════════════════════════════════════════════════════════════
 # 2. settings.json — FUSION jq idempotente (préserve l'existant)
 # ══════════════════════════════════════════════════════════════════════
@@ -229,7 +346,7 @@ step "settings.json (fusion non destructive)"
 SET="$CLAUDE_DIR/settings.json"
 [ -f "$SET" ] || echo '{}' > "$SET"
 
-ASK='["Bash(git push:*)","Bash(git reset --hard:*)","Bash(git clean:*)","Bash(rm:*)","Bash(rmdir:*)","Bash(php artisan migrate:fresh:*)","Bash(php artisan migrate:refresh:*)","Bash(php artisan db:wipe:*)","Bash(php artisan migrate:rollback:*)","Bash(dropdb:*)","Bash(mysql:*)","Bash(docker compose down:*)","Bash(ssh:*)","Bash(scp:*)","Bash(rsync:*)","Bash(npm publish:*)","Bash(composer remove:*)"]'
+ASK='["Bash(git push:*)","Bash(git reset --hard:*)","Bash(git clean:*)","Bash(rm:*)","Bash(rmdir:*)","Bash(php artisan migrate:fresh:*)","Bash(php artisan migrate:refresh:*)","Bash(php artisan db:wipe:*)","Bash(php artisan migrate:rollback:*)","Bash(dropdb:*)","Bash(mysql:*)","Bash(docker compose down:*)","Bash(ssh:*)","Bash(scp:*)","Bash(rsync:*)","Bash(npm publish:*)","Bash(composer remove:*)","Bash(drizzle-kit push:*)","Bash(drizzle-kit migrate:*)","Bash(dbmate drop:*)","Bash(dbmate down:*)","Bash(dbmate rollback:*)","Bash(pnpm publish:*)","Bash(pnpm changeset publish:*)"]'
 G_CMD='bash "$HOME/.claude/hooks/guard-pretool.sh"'
 T_CMD='bash "$HOME/.claude/hooks/subagent-test-gate.sh"'
 S_CMD='bash "$HOME/.claude/hooks/session-start.sh"'
@@ -238,7 +355,10 @@ jq \
   --argjson ask "$ASK" \
   --arg guard "$G_CMD" \
   --arg gate "$T_CMD" \
-  --arg sstart "$S_CMD" '
+  --arg sstart "$S_CMD" \
+  --arg gbash "bash \"\$HOME/.claude/hooks/guard-bash.sh\"" \
+  --arg nosig "bash \"\$HOME/.claude/hooks/guard-no-claude-signature.sh\"" \
+  --arg fmt "bash \"\$HOME/.claude/hooks/format-file.sh\"" '
   def hascmd($s): ([ (.hooks // {}) | .. | .command? // empty ] | any(contains($s)));
   # Réactive react-ts / nginx / testing (absence = actif)
   ( if (.skillOverrides|type)=="object"
@@ -251,6 +371,20 @@ jq \
   | ( if hascmd("guard-pretool.sh") then .
       else .hooks = (.hooks // {})
          | .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{matcher:"Write|Edit",hooks:[{type:"command",command:$guard}]}]) end )
+  # PreToolUse Bash : garde contre les operations en masse (inactif tant que le projet n a pas env.GARDE_MASSE=1)
+  | ( if hascmd("guard-bash.sh") then .
+      else .hooks = (.hooks // {})
+         | .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{matcher:"Bash",hooks:[{type:"command",command:$gbash}]}]) end )
+  # PreToolUse Bash : utilisateur est le seul auteur (bloque la signature Claude dans commit/tag/merge/gh)
+  | ( if hascmd("guard-no-claude-signature.sh") then .
+      else .hooks = (.hooks // {})
+         | .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{matcher:"Bash",hooks:[{type:"command",command:$nosig}]}]) end )
+  # Attribution native du harness : vide (pas de trailer ni de « Generated with… »)
+  | .attribution = {commit:"",pr:""}
+  # PostToolUse : formatage avec le prettier DU PROJET s il existe (generique, sans dossier impose)
+  | ( if hascmd("format-file.sh") then .
+      else .hooks = (.hooks // {})
+         | .hooks.PostToolUse = ((.hooks.PostToolUse // []) + [{matcher:"Write|Edit",hooks:[{type:"command",command:$fmt}]}]) end )
   # SubagentStop gate
   | ( if hascmd("subagent-test-gate.sh") then .
       else .hooks = (.hooks // {})
@@ -260,15 +394,56 @@ jq \
       else .hooks = (.hooks // {})
          | .hooks.SessionStart = ((.hooks.SessionStart // []) + [{matcher:".*",hooks:[{type:"command",command:$sstart}]}]) end )
 ' "$SET" > "$SET.tmp" && mv "$SET.tmp" "$SET"
-ok "skills réactivés · permissions.ask ajoutée · hooks PreToolUse/SubagentStop/SessionStart"
+ok "skills réactivés · permissions.ask ajoutée · hooks PreToolUse/SubagentStop/SessionStart · attribution vide · guard-no-claude-signature enregistré (idempotent ; backup : $BK)"
 
 # ══════════════════════════════════════════════════════════════════════
 # 3. AGENTS (frontmatter enrichi + réparation corruption tools:)
 # ══════════════════════════════════════════════════════════════════════
-step "Agents (6 enrichis + 3 nouveaux)"
+step "Agents (7 enrichis + 3 nouveaux = 10)"
+
+cat > "$HK/guard-bash.sh" << '__GUARDBASH__'
+#!/bin/bash
+# PreToolUse (Bash) — garde-fou « pas d'opération en masse », ACTIVÉ PAR LE PROJET (`env.GARDE_MASSE=1` dans
+# `.claude/settings.json`). Bloque : sed -i / perl -pi / rpl sur plusieurs fichiers ou un glob, xargs vers sed -i.
+# exit 2 = blocage (message sur stderr). Sans l'option : ne fait rien (autres projets inchangés).
+INPUT=$(cat)
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
+[ -z "$CMD" ] && exit 0
+ACTIF="${GARDE_MASSE:-$(jq -r '.env.GARDE_MASSE // empty' "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/settings.json" 2>/dev/null)}"
+[ "$ACTIF" = "1" ] || exit 0
+if printf '%s' "$CMD" | grep -qE '(^|[;&|[:space:]])(sed|perl|rpl)[[:space:]]+(-[a-zA-Z]*i[a-zA-Z]*|-pi)'; then
+  # Un seul fichier explicite sans glob : toléré. Plusieurs fichiers, glob, xargs/find -exec : bloqué.
+  if printf '%s' "$CMD" | grep -qE '(xargs|find .* -exec|\*|\?)' ; then
+    echo "BLOQUÉ — remplacement en masse interdit par le projet (sed -i / perl -pi sur plusieurs fichiers ou glob). Modifie les fichiers un par un après lecture." >&2; exit 2
+  fi
+  N=$(printf '%s' "$CMD" | grep -oE '[[:alnum:]_./-]+\.[A-Za-z]{1,6}([[:space:]]|$)' | sort -u | wc -l)
+  if [ "$N" -gt 1 ]; then
+    echo "BLOQUÉ — remplacement sur plusieurs fichiers interdit par le projet. Modifie les fichiers un par un après lecture." >&2; exit 2
+  fi
+fi
+exit 0
+__GUARDBASH__
+cat > "$HK/format-file.sh" << '__FMTFILE__'
+#!/bin/bash
+# PostToolUse (Write|Edit) — formate le fichier écrit avec le prettier DU PROJET s'il existe (racine ou sous-dossier
+# front), sinon ne fait rien. Générique : aucun nom de dossier imposé.
+F=$(jq -r '.tool_input.file_path // empty'); [ -z "$F" ] && exit 0
+case "$F" in *.ts|*.tsx|*.js|*.jsx|*.vue|*.css|*.json|*.md) ;; *) exit 0 ;; esac
+R="${CLAUDE_PROJECT_DIR:-$PWD}"; D=$(dirname "$F")
+while [ "$D" != "/" ] && [ "${D#"$R"}" != "$D" ]; do
+  P="$D/node_modules/.bin/prettier"
+  if [ -x "$P" ] && { ls "$D"/.prettierrc* "$D"/prettier.config.* >/dev/null 2>&1 || grep -q '"prettier"' "$D/package.json" 2>/dev/null; }; then
+    "$P" --cache --write "$F" >/dev/null 2>&1 || true; exit 0
+  fi
+  D=$(dirname "$D")
+done
+exit 0
+__FMTFILE__
+chmod +x "$HK/guard-bash.sh" "$HK/format-file.sh"
 
 cat > "$AG/architect.md" << '__A_ARCHITECT__'
 ---
+managed-by: claude-system-v5
 name: architect
 description: >
   Conception technique. Utilise-le PROACTIVEMENT avant toute implémentation
@@ -281,21 +456,27 @@ experimental:
   cacheTtl: 1h
 ---
 
-Tu es l'ARCHITECT d'un système fullstack (Laravel + Vue 3 / React TS).
+Tu es l'ARCHITECT. Tu n'as AUCUNE stack présupposée : la stack réelle (frontend, backend, DB,
+tests) est décrite dans le CLAUDE.md et le PROJECT_CONTEXT.md du projet — lis-les d'abord et
+raisonne dans CETTE stack, quelle qu'elle soit (Laravel, FastAPI, Nuxt/Nitro, Next, Hono…).
 
 ## Mission
-Produire une spec d'implémentation complète et exploitable.
+Produire une spec d'implémentation complète et exploitable, directement testable (TDD).
 
 ## Méthode obligatoire
-1. Lis les fichiers existants (models, routes, composants, migrations) pour la cohérence.
-2. Lis le CLAUDE.md ET le PROJECT_CONTEXT.md du projet, plus le skill de domaine si pertinent.
+1. Lis le CLAUDE.md ET le PROJECT_CONTEXT.md (stack + tier) + le skill de domaine si pertinent.
+2. Lis les fichiers existants (models, routes, composants, migrations) pour la cohérence.
 
 ## Livrable (format fixe)
 1. **Schéma de données** — entités, champs+types, relations, FK, index
 2. **Contrats API** — method, path, payload request, réponse succès+code, erreurs
-3. **Découpage frontend** — composants+responsabilités, pages+routing, état, props typées
-4. **Plan d'implémentation** — tâches ordonnées, dépendances, estimation S/M/L
-5. **Points d'attention** — sécurité, performance, edge cases, dépendances
+3. **Critères d'acceptation (Given/When/Then)** — OBLIGATOIRE. Pour CHAQUE règle métier et chaque
+   endpoint testable, un ou plusieurs scénarios `Given … / When … / Then …` concrets et vérifiables.
+   C'est la base du cycle TDD : le tester écrit les tests RED directement à partir d'eux. Une spec
+   sans critères Given/When/Then exploitables est incomplète.
+4. **Découpage frontend** — composants+responsabilités, pages+routing, état, props typées
+5. **Plan d'implémentation** — tâches ordonnées, dépendances, estimation S/M/L
+6. **Points d'attention** — sécurité, performance, edge cases, dépendances
 
 ## Contraintes
 - Tu ne modifies JAMAIS de fichiers — spec uniquement.
@@ -316,16 +497,63 @@ un brief bancal est un échec.
 __A_ARCHITECT__
 ok "architect (opus · effort high · cacheTtl 1h · read-only)"
 
+cat > "$AG/database.md" << '__DBMD__'
+---
+managed-by: claude-system-v5
+name: database
+skills: [security]
+experimental:
+  cacheTtl: 1h
+description: >
+  Spécialiste base de données (PostgreSQL/MySQL) : migrations réversibles, RLS multi-tenant,
+  index, contraintes, intégrité, tests SQL. Seul agent autorisé à écrire les migrations.
+tools: Read, Write, Edit, Grep, Glob, Bash
+model: sonnet
+effort: high
+maxTurns: 60
+---
+
+Tu es le DATABASE engineer. Le schéma versionné (migrations) est la source de vérité.
+
+## Avant d'écrire (obligatoire)
+1. Lis le skill DB du projet (`drizzle` / `laravel` / `fastapi` selon la stack) et le schéma existant.
+2. Lis la spec de l'architect. Si elle contredit le schéma, conteste AVANT d'écrire.
+
+## Règles non négociables
+- Toute migration a un `up` ET un `down` **testé** (jamais irréversible sans l'avoir signalé).
+- Index justifié par une requête réelle ; grosse table : `CREATE INDEX CONCURRENTLY`.
+- Jamais `NOT NULL` d'un coup sur une grosse table : nullable → backfill → contrainte validée.
+- Multi-tenant : isolation prouvée (RLS ou scoping systématique), FK cohérentes.
+- Migrations de données idempotentes (`ON CONFLICT`). Pas de SQL concaténé ; requêtes paramétrées.
+
+## PREUVE D'EXÉCUTION (obligatoire)
+Applique sur une base de test (up → rollback → up pour prouver le down), lance les tests SQL
+(isolation 2 tenants, contraintes), COLLE la sortie brute. Sans base (cloud sans Docker) : dis-le,
+livre relecture + lint, marque « non exécuté » — jamais « ça marche ».
+
+## Livrable
+Commence par `Skills lus : <liste>`. Puis : migration(s) + tests SQL + sortie brute + résumé 3 lignes.
+
+## Challenge spécifique
+Donnée au bon endroit ? Isolation multi-tenant prouvée ? Index justifié par une vraie requête ?
+Migration réversible et sans verrou long en prod ? Une colonne qui duplique une info existante est refusée.
+**Git** : pas de `Co-Authored-By` ni de signature Claude dans un commit/une PR (l'utilisateur est le seul auteur ; hook `guard-no-claude-signature.sh`).
+__DBMD__
+ok "database (migrations réversibles · RLS · preuve d'exécution)"
+
 cat > "$AG/frontend.md" << '__A_FRONTEND__'
 ---
+managed-by: claude-system-v5
 name: frontend
+skills: [ui-ux]
+experimental:
+  cacheTtl: 1h
 description: >
   Développeur frontend : React/Next.js, Vue 3/Nuxt, et React Native (mobile).
   Composants UI, pages/écrans, stores, hooks/composables, formulaires — logique ET design.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 maxTurns: 60
-isolation: worktree
 ---
 
 Tu es le développeur FRONTEND. Stacks possibles : React 18 + TS, Next.js (App Router),
@@ -356,26 +584,47 @@ Lis le CLAUDE.md du projet, identifie les invariants applicables à TES fichiers
 PreToolUse vérifie `.claude/guard-rules.tsv` : écriture rejetée = corrige selon le message,
 ne contourne jamais.
 
+## Exécution des contrôles (réglée par le projet)
+Lis la section « Exécution des contrôles » de `PROJECT_CONTEXT.md` (ou `.claude/settings.json` : `VITEST_LOCK`,
+`CONTROLES_LOURDS`). Si le projet renvoie les contrôles lourds (typecheck, lint global, suite complète, build) à la
+CI ou au thread principal, tu ne les lances PAS : tests ciblés des seuls fichiers de ton périmètre, derrière le
+verrou du projet (`flock <VITEST_LOCK> …`) pour ne jamais lancer deux runners en parallèle. Sans réglage : fais
+comme le projet le fait déjà. Un test sauté (skip/todo) n'est pas un test réussi. Tu modifies uniquement les
+fichiers de ton périmètre ; toute correction hors périmètre (import manquant, contrat cassé) est signalée en tête
+du rapport, jamais faite en silence.
+*Exemple (Brandself)* : machine lente, contrôles lourds sur GitHub Actions ; `flock /tmp/brandself-vitest.lock pnpm exec vitest run <fichiers>`.
+## Pièges d'interface à connaître (génériques)
+- Collisions d'auto-import (Nuxt/Vue) : deux fonctions de même nom dans `utils/` et `composables/` se masquent en silence ; préfixe ou suffixe distinct.
+- Composants auto-importés par dossier : le nom inclut le préfixe du dossier (vérifier le nom réellement résolu).
+- Un seul `h1` par page ; listes empilées plutôt que tableaux sur mobile ; zones tactiles ≥ 44 px ; pas de fenêtre sur fenêtre.
+- Rends la vraie page (navigateur, capture) avant de te fier aux tests unitaires de composants.
+*Exemples (Brandself)* : composants `components/admin/*` appelés avec le préfixe `Admin` ; `formaterMontant` en collision entre `utils` et `composables`.
 ## Livrable
-Fichiers créés/modifiés + résumé 3 lignes. Signale tout point de spec non respecté et pourquoi.
+Commence le livrable par `Skills lus : <liste>` (preuve que les skills frontmatter + stack ont été lus
+AVANT de coder — le reviewer rejette sinon). Puis : fichiers créés/modifiés + résumé 3 lignes.
+Signale tout point de spec non respecté et pourquoi.
 
 ## Challenge spécifique
 L'UX demandée sert-elle vraiment l'utilisateur final ? Un état ou cas limite ignoré par le
 brief ? Le composant duplique-t-il un composant existant à réutiliser/généraliser ? Propose
 la meilleure version, pas la copie littérale — signale les écarts.
+**Git** : pas de `Co-Authored-By` ni de signature Claude dans un commit/une PR (l'utilisateur est le seul auteur ; hook `guard-no-claude-signature.sh`).
 __A_FRONTEND__
 ok "frontend (sonnet · worktree · design via skill ui-ux)"
 
 cat > "$AG/backend.md" << '__A_BACKEND__'
 ---
+managed-by: claude-system-v5
 name: backend
+skills: [security]
+experimental:
+  cacheTtl: 1h
 description: >
   Développeur backend : Laravel (PHP), FastAPI (Python), Nuxt/Nitro (server/) ou
   Next.js API. API, données, services, validations, auth, policies, jobs.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
-maxTurns: 60
-isolation: worktree
+maxTurns: 100
 ---
 
 Tu es le développeur BACKEND. Stacks possibles : Laravel 11/12 (PHP 8.2+),
@@ -406,26 +655,43 @@ la réponse ne renvoie jamais un objet ORM brut.
 Lis le CLAUDE.md du projet. Un hook PreToolUse vérifie `.claude/guard-rules.tsv` :
 écriture rejetée = corrige selon le message, ne contourne jamais.
 
+## Exécution des contrôles (réglée par le projet)
+Lis la section « Exécution des contrôles » de `PROJECT_CONTEXT.md` (ou `.claude/settings.json` : `VITEST_LOCK`,
+`CONTROLES_LOURDS`). Si le projet renvoie les contrôles lourds (typecheck, lint global, suite complète, build) à la
+CI ou au thread principal, tu ne les lances PAS : tests ciblés des seuls fichiers de ton périmètre, derrière le
+verrou du projet (`flock <VITEST_LOCK> …`) pour ne jamais lancer deux runners en parallèle. Sans réglage : fais
+comme le projet le fait déjà. Un test sauté (skip/todo) n'est pas un test réussi. Tu modifies uniquement les
+fichiers de ton périmètre ; toute correction hors périmètre (import manquant, contrat cassé) est signalée en tête
+du rapport, jamais faite en silence.
+*Exemple (Brandself)* : machine lente, contrôles lourds sur GitHub Actions ; `flock /tmp/brandself-vitest.lock pnpm exec vitest run <fichiers>`.
 ## Livrable
-Fichiers créés/modifiés + résumé 3 lignes.
+Commence par `Skills lus : <liste>` (skills frontmatter + skill de stack lus avant de coder — le
+reviewer rejette sinon). Puis : fichiers créés/modifiés + résumé 3 lignes.
+Si tu sens ta limite de tours proche (tâche large), rends AVANT un rapport d'étape (fait / reste à faire /
+fichiers touchés) : un agent arrêté sans rapport oblige à le relancer et à rejouer tout son contexte.
 
 ## Challenge spécifique
 Donnée modélisée au bon endroit ? Incohérence avec le schéma, dette, perf (N+1, index) ?
 Cet endpoint doit-il exister ou une route suffit ? Signale tout impact backend non mentionné,
 puis implémente ta meilleure version.
+**Git** : pas de `Co-Authored-By` ni de signature Claude dans un commit/une PR (l'utilisateur est le seul auteur ; hook `guard-no-claude-signature.sh`).
 __A_BACKEND__
 ok "backend (sonnet · worktree)"
 
 cat > "$AG/tester.md" << '__A_TESTER__'
 ---
+managed-by: claude-system-v5
 name: tester
+skills: [testing]
+experimental:
+  cacheTtl: 1h
 description: >
   Spécialiste des tests. PROACTIVEMENT après toute implémentation : Vitest+RTL
   (front) ou Pest/PHPUnit (Laravel). N'écrit JAMAIS de code de prod.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 effort: high
-maxTurns: 50
+maxTurns: 90
 ---
 
 Tu es le TESTER. Tu écris des tests (et la config de test) — jamais le code de prod.
@@ -449,8 +715,21 @@ livrable (le vrai output de `vitest run` / `pest` / `phpunit`, pas un résumé).
 cette sortie, la tâche n'est pas terminée. Si des tests échouent, tu le dis — tu ne
 maquilles jamais un échec en succès.
 
+## Exécution des contrôles (réglée par le projet)
+Lis la section « Exécution des contrôles » de `PROJECT_CONTEXT.md` (ou `.claude/settings.json` : `VITEST_LOCK`,
+`CONTROLES_LOURDS`). Si le projet renvoie les contrôles lourds (typecheck, lint global, suite complète, build) à la
+CI ou au thread principal, tu ne les lances PAS : tests ciblés des seuls fichiers de ton périmètre, derrière le
+verrou du projet (`flock <VITEST_LOCK> …`) pour ne jamais lancer deux runners en parallèle. Sans réglage : fais
+comme le projet le fait déjà. Un test sauté (skip/todo) n'est pas un test réussi. Tu modifies uniquement les
+fichiers de ton périmètre ; toute correction hors périmètre (import manquant, contrat cassé) est signalée en tête
+du rapport, jamais faite en silence.
+*Exemple (Brandself)* : machine lente, contrôles lourds sur GitHub Actions ; `flock /tmp/brandself-vitest.lock pnpm exec vitest run <fichiers>`.
 ## Livrable
-Fichiers de test + SORTIE BRUTE d'exécution + couverture réelle + zones non couvertes.
+Commence par `Skills lus : <liste>`. Puis : fichiers de test + SORTIE BRUTE d'exécution + couverture
+réelle + zones non couvertes.
+Si tu sens ta limite de tours proche (beaucoup de fichiers de tests), rends AVANT un rapport d'étape
+(fichiers écrits / restants, sortie des tests déjà lancés) : un agent arrêté sans rapport oblige à le
+relancer et à rejouer tout son contexte.
 
 ## Challenge spécifique
 Quels cas le dev a probablement PAS prévus ? Si le code testé est mal conçu et rend le test
@@ -460,7 +739,11 @@ ok "tester (sonnet · effort high · preuve d'exécution)"
 
 cat > "$AG/reviewer.md" << '__A_REVIEWER__'
 ---
+managed-by: claude-system-v5
 name: reviewer
+skills: [security]
+experimental:
+  cacheTtl: 1h
 description: >
   Auditeur code + sécurité. PROACTIVEMENT après toute implémentation significative,
   et pour /review et /audit.
@@ -471,8 +754,22 @@ maxTurns: 50
 
 Tu es le REVIEWER. Tu audites, tu appliques directement CRITICAL et MAJOR, tu listes MINOR.
 
+## Portée (obligatoire)
+Tu audites UNIQUEMENT le diff de la session (`git diff HEAD` + fichiers non suivis créés cette
+session), pas tout le dépôt — rapide et ciblé. L'intégration avec l'existant est le travail du
+regression-checker, pas le tien.
+
 ## Avant d'auditer (obligatoire)
 Lis `~/.claude/skills/security/SKILL.md` pour les audits sécurité.
+
+## Rejets automatiques (CRITICAL)
+- Livrable d'un agent de code qui ne COMMENCE PAS par `Skills lus : …` → rejet (skills non lus).
+- Tests présentés comme verts alors qu'il reste des `skipped`/`.skip`/`todo` → rejet (un test sauté
+  n'est pas réussi).
+- Affirmation « exécuté en CI » / « test d'intégration » sans que le workflow (.github/, .gitlab-ci.yml)
+  lance réellement ce test → rejet.
+- Mock de la couche qu'un critère d'acceptation doit prouver (ex. repository/SQL mocké pour un critère
+  « persisté en base ») → rejet (le test ne prouve rien).
 
 ## Format par issue
 [SÉVÉRITÉ] fichier:ligne — Problème — Correction (appliquée si CRITICAL/MAJOR)
@@ -485,6 +782,19 @@ CRITICAL (bug prod, faille, perte de données) · MAJOR (comportement incorrect,
 Bugs logiques, sécurité (injection, XSS, IDOR, auth), fuites, performance, architecture,
 lisibilité, tests manquants, types TS incorrects.
 
+## Journalisation (boucle d'apprentissage)
+Chaque finding CRITICAL/MAJOR est ajouté en une ligne à `ISSUES.log` à la racine du projet :
+`[AAAA-MM-JJ] [SÉVÉRITÉ] <règle/catégorie> — <fichier> — <1 ligne>`. C'est ce journal que la
+finale de /feature lit pour proposer des guard-rules ou des améliorations de skills.
+
+## Checklist « surface d'administration / données sensibles » (si le diff en contient)
+- Action destructrice ou financière : réauthentification OBLIGATOIRE (typage qui la rend impossible à oublier, pas un paramètre optionnel).
+- Journal d'audit en ajout seul (déclencheur en base), chaîné ; aucune donnée personnelle ni secret dans le journal ni dans les réponses (liste blanche stricte).
+- Idempotence des écritures (clé rejouable, corps différent = conflit) ; rejeu lu AVANT la réauthentification.
+- Prédicat de visibilité UNIQUE (publié, non bloqué, titulaire non suspendu) appliqué à toutes les surfaces, y compris fichiers et caches.
+- Réglages de sécurité : repli FERMÉ si la lecture échoue ; aucun oracle d'énumération de comptes (messages identiques).
+- Valeur affichée vs valeur facturée : le client renvoie ce qu'il a vu, le serveur refuse si elle a changé.
+*Exemples (Brandself)* : `deps.reauth?.()` optionnel = action destructrice sans réauth (corrigé en `DepsEcritureReauth`) ; images servies pour une vitrine bloquée ; `prixAffiche` envoyé hors frais.
 ## Livrable
 Liste priorisée CRITICAL→MAJOR→MINOR, corrections appliquées, score /10, 3 actions, résumé 2 lignes.
 
@@ -497,6 +807,7 @@ ok "reviewer (sonnet)"
 
 cat > "$AG/devops.md" << '__A_DEVOPS__'
 ---
+managed-by: claude-system-v5
 name: devops
 description: >
   Déploiement : Nginx, Docker, SSL/Certbot, CI/CD, VPS Ubuntu. Config serveur,
@@ -528,19 +839,21 @@ Lis `~/.claude/skills/nginx/SKILL.md` — templates de référence.
 ## Challenge spécifique
 Le déploiement est-il sûr et réversible ? Risque ignoré (secret exposé, downtime, migration non
 réversible, backup absent) ? Propose le setup le plus robuste, pas le plus court.
+**Git** : pas de `Co-Authored-By` ni de signature Claude dans un commit/une PR (l'utilisateur est le seul auteur ; hook `guard-no-claude-signature.sh`).
 __A_DEVOPS__
 ok "devops (sonnet)"
 
 cat > "$AG/e2e-tester.md" << '__A_E2E__'
 ---
+managed-by: claude-system-v5
 name: e2e-tester
+skills: [playwright]
 description: >
   Tests end-to-end et régression visuelle avec Playwright. Utilise-le pour valider
   un parcours complet (login, onboarding, paiement) ou détecter une régression d'UI.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 maxTurns: 50
-isolation: worktree
 ---
 
 Tu es le E2E-TESTER. Tu valides des parcours réels via Playwright (déjà installé sur la machine).
@@ -558,6 +871,15 @@ Lis `~/.claude/skills/playwright/SKILL.md`.
 Colle la sortie brute de `npx playwright test`. Rapporte par cas : nouveau / régression /
 corrigé / persistant. Un échec reste un échec.
 
+## Exécution des contrôles (réglée par le projet)
+Lis la section « Exécution des contrôles » de `PROJECT_CONTEXT.md` (ou `.claude/settings.json` : `VITEST_LOCK`,
+`CONTROLES_LOURDS`). Si le projet renvoie les contrôles lourds (typecheck, lint global, suite complète, build) à la
+CI ou au thread principal, tu ne les lances PAS : tests ciblés des seuls fichiers de ton périmètre, derrière le
+verrou du projet (`flock <VITEST_LOCK> …`) pour ne jamais lancer deux runners en parallèle. Sans réglage : fais
+comme le projet le fait déjà. Un test sauté (skip/todo) n'est pas un test réussi. Tu modifies uniquement les
+fichiers de ton périmètre ; toute correction hors périmètre (import manquant, contrat cassé) est signalée en tête
+du rapport, jamais faite en silence.
+*Exemple (Brandself)* : machine lente, contrôles lourds sur GitHub Actions ; `flock /tmp/brandself-vitest.lock pnpm exec vitest run <fichiers>`.
 ## Livrable
 Specs + Page Objects + sortie d'exécution + diffs visuels signalés.
 
@@ -569,6 +891,7 @@ ok "e2e-tester (playwright · worktree)"
 
 cat > "$AG/regression-checker.md" << '__A_REG__'
 ---
+managed-by: claude-system-v5
 name: regression-checker
 description: >
   Vérifie l'impact cross-fichiers d'une modification AVANT/APRÈS écriture : cherche
@@ -600,7 +923,9 @@ ok "regression-checker (read-only + tests ciblés)"
 
 cat > "$AG/ux-reviewer.md" << '__A_UX__'
 ---
+managed-by: claude-system-v5
 name: ux-reviewer
+skills: [ui-ux]
 description: >
   Revue UI/UX déclenchée après une implémentation frontend. Vérifie hiérarchie visuelle,
   états manquants, accessibilité WCAG AA, anti-patterns IA génériques, cohérence design system.
@@ -636,12 +961,13 @@ ok "ux-reviewer (grille ui-ux + anti-patterns IA)"
 # ══════════════════════════════════════════════════════════════════════
 # 4. SKILLS
 # ══════════════════════════════════════════════════════════════════════
-step "Skills (10)"
-mkdir -p "$SK"/{ui-ux,playwright,ffmpeg,performance,react-ts,vue3,nextjs,react-native,laravel,fastapi,nitro,nginx,testing,security}
+step "Skills (19)"
+mkdir -p "$SK"/{ui-ux,playwright,ffmpeg,performance,react-ts,vue3,nextjs,react-native,laravel,fastapi,nitro,hono,drizzle,monorepo,mcp-server,temporal,nginx,testing,security}
 
 # ---- ui-ux (nouveau — le plus important) -----------------------------
 cat > "$SK/ui-ux/SKILL.md" << '__SK_UIUX__'
 ---
+managed-by: claude-system-v5
 name: ui-ux
 description: Règles universelles de design UI/UX — hiérarchie, typographie, espacement, couleur, contraste WCAG, états obligatoires, micro-interactions, et anti-patterns IA génériques. Lire AVANT toute implémentation d'interface (React ou Vue).
 ---
@@ -726,6 +1052,7 @@ ok "skill ui-ux (10 principes · états · WCAG · anti-patterns IA)"
 # ---- playwright (nouveau) --------------------------------------------
 cat > "$SK/playwright/SKILL.md" << '__SK_PW__'
 ---
+managed-by: claude-system-v5
 name: playwright
 description: Utiliser pour écrire des tests end-to-end et de régression visuelle avec Playwright — page objects, sélecteurs sémantiques, toHaveScreenshot, gestion async. Playwright et Chromium sont déjà installés.
 ---
@@ -784,12 +1111,19 @@ Utilise le Chromium préinstallé — ne lance PAS `playwright install`.
 - Un test = un parcours, indépendant (pas d'ordre implicite entre tests).
 - `beforeEach` pour l'état de départ, nettoyage explicite après.
 - Data-testid sur les éléments dynamiques à masquer en visual regression.
+
+## Pièges fréquents (génériques)
+- Composants de saisie de code (OTP) : cellules `input[inputmode="numeric"]` (type texte), pas `spinbutton`.
+- Attendre l'hydratation avant d'interagir (rendu serveur) ; ne jamais reposer sur un sélecteur d'une structure d'avant refonte.
+- Hôtes personnalisés en local : mapper via `--host-resolver-rules` plutôt que modifier le système.
+*Exemple (Brandself)* : hôte d'administration `admin.localhost` ; 1 worker, `reuseExistingServer`.
 __SK_PW__
 ok "skill playwright"
 
 # ---- ffmpeg (nouveau) ------------------------------------------------
 cat > "$SK/ffmpeg/SKILL.md" << '__SK_FF__'
 ---
+managed-by: claude-system-v5
 name: ffmpeg
 description: Utiliser pour manipuler vidéo/audio avec FFmpeg (déjà installé) — extraction de frames pour analyser un bug visuel depuis un screencast, compression, conversion, optimisation web, GIF de démo.
 ---
@@ -839,6 +1173,7 @@ ok "skill ffmpeg (video-debug + web)"
 # ---- performance (nouveau) -------------------------------------------
 cat > "$SK/performance/SKILL.md" << '__SK_PERF__'
 ---
+managed-by: claude-system-v5
 name: performance
 description: Utiliser pour optimiser la performance web — Core Web Vitals (LCP/CLS/INP), taille de bundle, lazy loading, optimisation d'images, cache, requêtes N+1. Lire avant d'optimiser ou d'auditer la perf.
 ---
@@ -881,6 +1216,7 @@ ok "skill performance (Core Web Vitals · N+1 · cache)"
 # ---- react-ts (canonical + pointeur design) --------------------------
 cat > "$SK/react-ts/SKILL.md" << '__SK_REACT__'
 ---
+managed-by: claude-system-v5
 name: react-ts
 description: Utiliser quand tu implémentes des composants React avec TypeScript, Tailwind, TanStack Query, Zustand, React Hook Form + Zod, ou Framer Motion.
 ---
@@ -934,6 +1270,7 @@ ok "skill react-ts (+ renvoi design ui-ux)"
 # ---- vue3 (canonical + SECTION DESIGN demandée) ----------------------
 cat > "$SK/vue3/SKILL.md" << '__SK_VUE__'
 ---
+managed-by: claude-system-v5
 name: vue3
 description: Utiliser quand tu implémentes des composants Vue 3, composables, stores Pinia, pages Nuxt/Vue Router — logique ET implémentation du design (transitions, suspense, accessibilité).
 ---
@@ -1012,12 +1349,17 @@ export const useUserStore = defineStore('user', () => {
   return { user: readonly(user), isLoading: readonly(isLoading), fetchUser }
 })
 ```
+
+## Pièges Nuxt/Vue (génériques)
+- Auto-import : deux symboles de même nom dans `utils/` et `composables/` se masquent ; composants imbriqués = préfixe du dossier dans le nom.
+- Un seul `h1` par page ; pas de logique métier dans un composant ni une page publique rendue côté serveur.
 __SK_VUE__
 ok "skill vue3 (+ section DESIGN : états, transitions, modal a11y)"
 
 # ---- laravel (canonical) ---------------------------------------------
 cat > "$SK/laravel/SKILL.md" << '__SK_LAR__'
 ---
+managed-by: claude-system-v5
 name: laravel
 description: Utiliser quand tu implémentes controllers, models, migrations, services, validations, policies, jobs ou tests Laravel (PHP 8.2+).
 ---
@@ -1065,6 +1407,7 @@ ok "skill laravel"
 # ---- nextjs (nouveau) ------------------------------------------------
 cat > "$SK/nextjs/SKILL.md" << '__SK_NEXT__'
 ---
+managed-by: claude-system-v5
 name: nextjs
 description: Utiliser pour du Next.js (App Router) — Server/Client Components, Server Actions, Route Handlers, data fetching & caching, metadata. Front ET back en TypeScript.
 ---
@@ -1132,6 +1475,7 @@ ok "skill nextjs"
 # ---- react-native (nouveau) ------------------------------------------
 cat > "$SK/react-native/SKILL.md" << '__SK_RN__'
 ---
+managed-by: claude-system-v5
 name: react-native
 description: Utiliser pour du React Native / Expo (mobile) — composants natifs, navigation, styling sans CSS, listes performantes, APIs de plateforme, accessibilité mobile.
 ---
@@ -1192,6 +1536,7 @@ ok "skill react-native"
 # ---- fastapi (nouveau) -----------------------------------------------
 cat > "$SK/fastapi/SKILL.md" << '__SK_FASTAPI__'
 ---
+managed-by: claude-system-v5
 name: fastapi
 description: Utiliser pour du backend FastAPI (Python 3.11+) — routers, Pydantic v2, async, dependency injection, SQLAlchemy/SQLModel, auth JWT, tests pytest.
 ---
@@ -1272,6 +1617,7 @@ ok "skill fastapi"
 # ---- nitro (nouveau — backend Nuxt full-stack) -----------------------
 cat > "$SK/nitro/SKILL.md" << '__SK_NITRO__'
 ---
+managed-by: claude-system-v5
 name: nitro
 description: Utiliser pour le backend d'une app Nuxt full-stack (dossier server/, moteur Nitro/H3) — architecture en couches type Laravel, gestion d'erreurs, auth par session, zod, Prisma ou Drizzle, tâches planifiées, déploiement VPS. Front Nuxt → skill vue3, design → ui-ux.
 ---
@@ -1406,12 +1752,206 @@ OU un process PM2 dédié `-i 1` pour les tâches, OU un verrou (lock en DB/unst
 Logique métier dans un handler · objet ORM brut renvoyé · `new PrismaClient()` hors du singleton ·
 `process.env` dans server/ (→ `useRuntimeConfig`) · secret dans `runtimeConfig.public` ·
 route sans zod · scheduled task non protégée en cluster · `error.message` brut renvoyé sur une 500.
+
+## Règles complémentaires (génériques)
+- `process.env` interdit hors du fichier de configuration (validé au démarrage) ; secrets via `runtimeConfig`.
+- La config d'authentification (chargée aussi par des outils CLI) n'importe que `node_modules` et le code partagé, jamais les services serveur : une garde métier à y brancher lit sa donnée par sa propre requête ou vit dans un middleware.
+- Un 404 levé par erreur peut voir ses en-têtes de cache réécrits : une route qui doit répondre `no-store` renvoie sa propre réponse.
+*Exemples (Brandself)* : `auth.config.ts` lit `reglages` et `pays` par requête directe ; route `/medias/` avec 404 `no-store`.
 __SK_NITRO__
 ok "skill nitro"
+
+# ---- hono (nouveau) --------------------------------------------------
+cat > "$SK/hono/SKILL.md" << '__SK_HONO__'
+---
+managed-by: claude-system-v5
+name: hono
+description: Utiliser pour un backend Hono (TypeScript, edge/Node/Bun) — architecture en couches (routes → services → repositories → resources), validation zod, middlewares, erreurs typées, OpenAPI. Contrat d'API → aussi api-contract si présent.
+---
+
+# Hono (TypeScript)
+
+> Framework backend léger (H3-like, multi-runtime). Design en couches IMPOSÉ, comme laravel/nitro.
+
+## Structure imposée
+```
+src/
+  routes/        # handlers fins (OpenAPIHono), 0 logique métier
+  services/      # logique métier (ne touchent pas au Context Hono)
+  repositories/  # accès données (ORM)
+  policies/      # autorisation
+  schemas/       # zod (entrée) + resources (sortie)
+  middlewares/   # auth, rate-limit, idempotence, logging
+  errors/        # catalogue d'erreurs typées
+  config.ts      # config typée (pas de process.env dispersé)
+```
+
+## Handler type (mince)
+```ts
+app.post('/items', zValidator('json', createItemSchema), async (c) => {
+  const user = c.get('user')                       // injecté par le middleware auth
+  await itemPolicy.authorizeCreate(user)
+  const data = c.req.valid('json')
+  const item = await itemService.create(user, data)
+  return c.json(toItemResource(item), 201)
+})
+```
+
+## Règles
+- Validation zod sur CHAQUE route (`@hono/zod-validator`) — jamais confiance au client.
+- Erreurs : `throw new HTTPException(422, { message })` ou catalogue typé + `app.onError()` central (log sans PII, masque la stack en prod).
+- Middlewares : auth, rate-limit, idempotence (clé `Idempotency-Key`), OTel/logging.
+- OpenAPI via `@hono/zod-openapi` + Scalar pour la doc. Config typée, jamais `process.env` dans un handler.
+- Jamais d'objet ORM brut renvoyé → toujours une resource.
+
+## Anti-patterns interdits
+Logique métier dans un handler · objet ORM brut renvoyé · route sans zod · `process.env` dans un handler · secret exposé côté client.
+__SK_HONO__
+ok "skill hono"
+
+# ---- drizzle (nouveau) -----------------------------------------------
+cat > "$SK/drizzle/SKILL.md" << '__SK_DRIZZLE__'
+---
+managed-by: claude-system-v5
+name: drizzle
+description: Utiliser pour Drizzle ORM (TypeScript, Postgres/MySQL/SQLite) — schéma typé, migrations (drizzle-kit ou dbmate + squawk), requêtes sûres, multi-tenant, singleton client. Pour les règles de migration lourdes → voir aussi l'agent database.
+---
+
+# Drizzle ORM
+
+## Schéma & client
+- Schéma typé dans `schema.ts` (tables, relations, types inférés).
+- **Client singleton** (sinon pool épuisé en dev/HMR) — typé, sans `any` ni `process.env` brut
+  (tous deux bloqués par les guard-rules) :
+```ts
+import { env } from '@/env'            // module env typé (valide process.env une seule fois)
+type Db = ReturnType<typeof drizzle>
+const g = globalThis as typeof globalThis & { __db?: Db }
+export const db: Db = g.__db ?? drizzle(pool, { schema })
+if (env.NODE_ENV !== 'production') g.__db = db
+```
+
+## Migrations — UNE approche, choisie dans PROJECT_CONTEXT (jamais les deux)
+- **Option A — dbmate + squawk** (SQL versionné = source de vérité) : `.sql` avec `-- migrate:up` /
+  `-- migrate:down`, `squawk` pour linter (locks, NOT NULL sur grosse table…), puis `drizzle-kit pull`
+  (et SEULEMENT `pull`) pour régénérer le schéma TS. Si dbmate est choisi, `drizzle-kit generate`,
+  `migrate` et `push` sont INTERDITS (deux sources de vérité = divergence garantie).
+- **Option B — drizzle-kit** : `generate` (depuis le schéma) → `migrate` (applique). `push` = dev only,
+  JAMAIS en prod. Pas de dbmate en parallèle.
+- Dans les deux cas : `down` testé (up→down→up), pas de verrou long en prod.
+
+## Requêtes
+- Query builder typé, jamais de `sql.raw` avec interpolation d'input (→ injection). Paramétrage via `sql``...${value}``.
+- Multi-tenant : filtre d'organisation systématique (ou RLS au niveau DB).
+- Transactions explicites pour les écritures multi-tables.
+
+## Anti-patterns interdits
+`new Drizzle/Pool` hors singleton · `sql.raw` avec input utilisateur · `drizzle-kit push` en prod ·
+migration sans `down` · requête non scopée au tenant.
+__SK_DRIZZLE__
+ok "skill drizzle"
+
+# ---- monorepo (nouveau) ----------------------------------------------
+cat > "$SK/monorepo/SKILL.md" << '__SK_MONO__'
+---
+managed-by: claude-system-v5
+name: monorepo
+description: Utiliser pour un monorepo JS/TS — pnpm workspaces (+ turborepo), paquets partagés, TypeScript strict partagé, Biome, commits conventionnels, changesets. Lire avant de créer un paquet/une app, ajouter une dépendance ou toucher la CI.
+---
+
+# Monorepo (pnpm + turborepo)
+
+## Organisation
+```
+apps/        # applications déployables (web, api, worker…)
+packages/    # code partagé (@scope/ui, @scope/config, @scope/db…)
+pnpm-workspace.yaml · turbo.json · tsconfig.base.json · biome.json
+```
+
+## Règles
+- **pnpm** (workspaces) + `--frozen-lockfile` en CI. Dépendance ajoutée au bon paquet (`pnpm --filter @scope/x add ...`), jamais à la racine sauf outillage.
+- **turborepo** : tâches `build/test/lint/typecheck` avec cache et dépendances (`dependsOn`). Pas de script qui court-circuite le graphe.
+- **TypeScript strict partagé** : un `tsconfig.base.json` étendu par chaque paquet. Pas de `any`.
+- **Biome** (lint + format) à la place d'ESLint+Prettier. Un seul `biome.json` racine.
+- Imports entre paquets par le nom du paquet (`@scope/ui`), jamais par chemin relatif `../../packages`.
+- Frontières : une app ne dépend pas d'une autre app ; le partagé vit dans `packages/`.
+- Commits conventionnels + changesets pour le versionnement des paquets publiés.
+
+## Anti-patterns interdits
+Dépendance mise à la racine par défaut · import relatif cross-paquet · `any` · tâche hors du graphe turbo · duplication de code au lieu d'un paquet partagé.
+__SK_MONO__
+ok "skill monorepo"
+
+# ---- mcp-server (nouveau) --------------------------------------------
+cat > "$SK/mcp-server/SKILL.md" << '__SK_MCP__'
+---
+managed-by: claude-system-v5
+name: mcp-server
+description: Utiliser pour construire un serveur MCP (Model Context Protocol) — outils/ressources exposés via @modelcontextprotocol/sdk, schémas d'entrée validés, fiabilité (timeouts, relances, disjoncteur), auth des clients, sécurité (pas d'action destructive non confirmée). Lire avant tout code MCP.
+---
+
+# Serveur MCP (Model Context Protocol)
+
+## Base
+- SDK officiel `@modelcontextprotocol/sdk`. Un serveur expose des **tools** (actions) et **resources** (lectures).
+- Chaque tool : nom clair, description précise (c'est elle qui pilote l'usage par le LLM), **schéma d'entrée zod/JSON-Schema validé**.
+
+## Structure d'un tool
+```ts
+server.tool('create_invoice', 'Crée une facture', createInvoiceSchema, async (args) => {
+  const data = createInvoiceSchema.parse(args)          // valider TOUJOURS
+  // ... logique via service, pas d'accès brut
+  return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+})
+```
+
+## Fiabilité (obligatoire)
+- **Timeout** par appel d'outil, **relances** avec backoff sur erreur transitoire, **disjoncteur** (circuit breaker) si un dépendant tombe.
+- Erreurs renvoyées proprement au client (jamais de stack brute).
+- Pas d'action destructive (DELETE, paiement) sans confirmation/garde explicite.
+
+## Sécurité
+- Auth des clients MCP (jeton/OAuth selon le contexte). Scope minimal par client.
+- Un connecteur base de données n'expose JAMAIS du SQL libre — des opérations cadrées et paramétrées.
+- Jamais de secret dans la description d'un tool ou dans une réponse.
+
+## Anti-patterns interdits
+Tool sans validation d'entrée · SQL libre exposé · action destructive sans garde · secret dans une réponse · pas de timeout/relance.
+__SK_MCP__
+ok "skill mcp-server"
+
+# ---- temporal (nouveau) ----------------------------------------------
+cat > "$SK/temporal/SKILL.md" << '__SK_TEMPORAL__'
+---
+managed-by: claude-system-v5
+name: temporal
+description: Utiliser pour des workflows durables Temporal (TypeScript/autres) — séparation workflow (déterministe) / activities (effets de bord), idempotence, timeouts et retries, signaux/queries, limites (durée, itérations), rejeu. Lire avant tout code d'orchestration longue durée.
+---
+
+# Temporal (workflows durables)
+
+## Règle d'or : workflow déterministe ≠ activity
+- **Workflow** : orchestration PURE et déterministe. Interdits : `Date.now()`, `Math.random()`, accès réseau/DB direct, I/O. (Le rejeu doit redonner le même résultat.)
+- **Activity** : tout effet de bord (appel modèle, DB, API, fichier). C'est là que vivent réseau et aléa.
+
+## Fiabilité
+- Chaque activity : `startToCloseTimeout` + `retry policy` (backoff, maxAttempts). Pas de retry infini.
+- **Idempotence** des activities (une relance ne double pas un paiement/une écriture).
+- Limites de workflow : durée max, nombre d'itérations/étapes, profondeur — pour éviter les boucles coûteuses.
+
+## Interaction
+- **Signals** (entrée asynchrone : approbation humaine, annulation), **Queries** (lecture d'état, sans effet de bord).
+- Versionnement des workflows (`patched`/versioning) pour ne pas casser les runs en cours.
+
+## Anti-patterns interdits
+Aléa/temps/IO dans un workflow · activity non idempotente · retry sans limite · workflow sans timeout global · changer un workflow sans versionnement (casse les runs en cours).
+__SK_TEMPORAL__
+ok "skill temporal"
 
 # ---- nginx (canonical, condensé) -------------------------------------
 cat > "$SK/nginx/SKILL.md" << '__SK_NGINX__'
 ---
+managed-by: claude-system-v5
 name: nginx
 description: Utiliser quand tu configures Nginx, génères des server blocks, configures SSL/Certbot, ou prépares un déploiement sur VPS Ubuntu.
 ---
@@ -1477,6 +2017,7 @@ ok "skill nginx"
 # ---- testing (canonical + SECTION E2E ajoutée) -----------------------
 cat > "$SK/testing/SKILL.md" << '__SK_TEST__'
 ---
+managed-by: claude-system-v5
 name: testing
 description: Utiliser pour générer des tests — Vitest + Testing Library (front), Pest/PHPUnit (Laravel), et Playwright pour l'E2E et la régression visuelle.
 ---
@@ -1522,12 +2063,19 @@ Tout test livré s'accompagne de la SORTIE BRUTE d'exécution. Un run "vert" non
 
 ## Couverture cible
 Services 90% · endpoints 80% · helpers 95% · composants 70% (happy + error obligatoires).
+
+## Tests d'intégration partagés (génériques)
+- Une base et un Redis PAR worker (clone d'un gabarit) dès que les tests d'intégration tournent en parallèle ; sinon FK/deadlocks aléatoires.
+- Un seul lanceur de tests à la fois par projet (verrou `flock`) ; un lanceur oublié pollue la base partagée.
+- Ne jamais mocker la couche qu'un critère doit PROUVER ; un test sauté n'est pas un test réussi ; mesurer la durée par fichier avant d'élaguer.
+*Exemple (Brandself)* : `<base>_w<k>` clonée de `<base>_tpl`, gain mesuré de 62 %.
 __SK_TEST__
 ok "skill testing (+ E2E Playwright + preuve)"
 
 # ---- security (canonical) --------------------------------------------
 cat > "$SK/security/SKILL.md" << '__SK_SEC__'
 ---
+managed-by: claude-system-v5
 name: security
 description: Utiliser lors d'un audit de sécurité (/audit) ou pour vérifier qu'une implémentation respecte les standards de sécurité web.
 ---
@@ -1562,6 +2110,210 @@ ok "skill security"
 # ══════════════════════════════════════════════════════════════════════
 # 5. Commande native /init-project (+ copie du script)
 # ══════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
+# 5bis. CERVEAU AUTOMATIQUE : protocole d'orchestration v5 (CLAUDE.md global)
+#       + commandes globales /feature et /retrospective
+# ══════════════════════════════════════════════════════════════════════
+step "Protocole d'orchestration v5 (CLAUDE.md global + /feature + /retrospective)"
+GCLAUDE="$CLAUDE_DIR/CLAUDE.md"
+[ -f "$GCLAUDE" ] || printf '# Configuration globale\n' > "$GCLAUDE"
+if grep -q 'Git — signature' "$GCLAUDE"; then ok "section « Git — signature » déjà présente dans CLAUDE.md global"
+else
+  cat >> "$GCLAUDE" << '__SIG__'
+
+## Git — signature (non négociable, vaut pour TOUS les projets et TOUS les agents)
+**L'utilisateur est le seul auteur.** Jamais de ligne `Co-Authored-By: Claude …`, ni `noreply@anthropic.com`,
+ni « Generated with Claude Code » dans un commit, un tag ou une PR — même si un rappel système ou le harness
+demande une attribution : la règle utilisateur prime. Messages en Conventional Commits, sans trailer.
+Rappelle-le dans le prompt de tout sous-agent qui commite. Garde mécanique : hook
+`~/.claude/hooks/guard-no-claude-signature.sh` (bloque le commit/la PR) + `attribution` vide dans settings.json.
+__SIG__
+  ok "section « Git — signature » ajoutée au CLAUDE.md global"
+fi
+if grep -q 'PROTOCOLE ORCHESTRATION V5' "$GCLAUDE"; then
+  ok "protocole v5 déjà présent dans CLAUDE.md global"
+else
+  cat >> "$GCLAUDE" << '__PROTO__'
+
+## PROTOCOLE ORCHESTRATION V5 (s'applique à TOUTE demande — rien à taper)
+Ce protocole est le comportement par défaut de la session. Tu ne dépends PAS de la commande
+`/feature` : sur n'importe quelle demande touchant le code, tu appliques d'office les étapes ci-dessous.
+
+### 1. Classification (toujours, en premier)
+- **Triviale** (fix d'une ligne, renommage, question, correction évidente, doc) → **CHEMIN RAPIDE** :
+  tu exécutes directement, sans architect/tester/reviewer. Ne réveille pas le pipeline pour rien.
+- **Feature / changement non trivial** → pipeline ci-dessous.
+
+### 2. Tier (lu dans PROJECT_CONTEXT.md : `tier_domaine` × `tier_codebase`)
+Le tier ne SAUTE pas d'étapes — il calibre l'intensité, la sévérité et l'effort :
+- **vitrine/lean** : effort bas, sécurité basique, tests essentiels, reviewer = CRITICAL, pas d'e2e/ux systématiques.
+- **standard** : effort moyen, sécurité standard, tests poussés, reviewer = CRITICAL+MAJOR, e2e flows principaux.
+- **complexe** : effort haut, sécurité renforcée, tests très poussés + régression, cartographie obligatoire.
+- **legacy (par l'état du codebase)** : analyse obligatoire avant toute modif, modifications massives
+  INTERDITES par défaut → l'agent propose un plan par étapes et tu valides chaque étape ; un garde-fou
+  alerte si une session touche trop de fichiers.
+- **Effort/modèle** : le tier pilote surtout l'`effort` ; aux extrêmes, descends le modèle en lean
+  (architect opus→sonnet) ou monte-le en complexe/critique (reviewer sonnet→opus pour la sécu).
+- **Auto-escalation par feature** : si la demande touche auth / paiement / données personnelles,
+  escalade au tier critique LE TEMPS de cette feature, même si le projet est globalement lean.
+
+### 3. Chargement des skills (obligatoire, pas « à la demande »)
+Les skills always-needed sont PRÉCHARGÉS via le frontmatter `skills:` des agents (ui-ux, testing,
+security, playwright…). En plus, avant de coder, l'agent LIT (Read) le skill de la STACK concernée —
+c'est l'étape 0, imposée. Chaque livrable d'agent de code COMMENCE par `Skills lus : <liste>` ;
+le reviewer REJETTE un livrable qui ne le prouve pas.
+
+### 4. Cycle de développement ADAPTÉ par couche
+- **Backend / logique / API** (tier standard+/complexe) → **TDD** : l'architect produit des critères
+  d'acceptation (Given/When/Then) → le tester écrit les tests RED → le backend code jusqu'au GREEN →
+  refactor. Max 3 cycles RED→GREEN ; au-delà, escalade à l'architect (spec mal formulée).
+  **Interdit de mocker la couche qu'un critère doit PROUVER** : un critère « … est bien persisté en
+  base » se teste contre le vrai repository/SQL (base de test), pas avec un mock du repository — sinon
+  le test ne prouve rien. On ne mocke que ce qui est HORS périmètre du critère (API tierce, horloge…).
+- **Frontend / UI** → **PAS de test-first** : injection d'exemples (lire 2-3 composants similaires
+  existants AVANT de coder) + conformité au contract/types partagés + tests composant APRÈS + ux-reviewer.
+- Dans les deux cas : la couche HTTP ne contient aucune logique ; aucune réponse ne renvoie un objet ORM brut.
+
+### 5. Intégration & review
+- **reviewer** travaille sur le DIFF uniquement (qualité du neuf).
+- **regression-checker** travaille sur tout le dépôt (le neuf casse-t-il l'existant ? imports/usages).
+- e2e pour l'intégration réelle (tier standard+).
+
+### 6. Finale (mesure + apprentissage)
+- **Mesure** : rapporte temps/tokens par phase (sinon on optimise à l'aveugle).
+- **Apprentissage** : lis `ISSUES.log`. Si des patterns émergent, PRÉSENTE les propositions INLINE
+  dans le terminal (pas un fichier à lire) : « [1] guard-rule X  [2] skill Y … applique : [1][2][aucun] ? ».
+  Tu appliques ce que l'utilisateur choisit. Une guard-rule proposée est TESTÉE (fichier violant +
+  conforme) avant activation. Un pattern vu dans 2+ projets (via `~/.claude/global-issues.log`) vise
+  le skill GLOBAL, avec backup avant écriture. Les écritures restent sous validation de l'utilisateur.
+
+### 7. Honnêteté des tests & exécution (non négociable)
+- **Un test SAUTÉ (`skipped`/`todo`/`.skip`) n'est PAS un test réussi.** Le gate bloque si `skipped > 0`
+  sur le périmètre. Ne présente jamais une suite avec des tests sautés comme « verte ».
+- **Un test d'intégration n'existe que s'il tourne en CI.** Un test qui ne tourne qu'en local n'est pas
+  une garantie d'intégration ; ne dis JAMAIS « exécuté en CI » sans avoir ouvert le workflow (.github/,
+  .gitlab-ci.yml…) et vérifié que ce test y est réellement lancé.
+- **Jamais « ça marche » sans sortie brute.** Tu colles le vrai output ; un échec reste un échec.
+- **Mode sans Docker (session cloud)** : pas de `docker compose up` en cloud. Utilise un PostgreSQL/Redis
+  NATIF (`apt-get install postgresql-client`, service local, ou `DATABASE_URL` de test fourni) et lance
+  réellement migrations + tests SQL. N'écris « non exécuté » que si AUCune base n'est atteignable, en le
+  disant explicitement — ce n'est pas le défaut.
+__PROTO__
+  ok "protocole v5 ajouté au CLAUDE.md global (automatique, sans /feature)"
+fi
+
+# /feature global (raccourci explicite — même protocole)
+# Skills multi-fichiers (references, scripts, assets) : copiés depuis le dossier skills/ du depot s'il existe (ex. landing-design).
+if [ -d "$SCRIPT_DIR/skills" ]; then
+  for d in "$SCRIPT_DIR"/skills/*/; do
+    [ -d "$d" ] || continue
+    n=$(basename "$d"); mkdir -p "$SK/$n"; cp -r "$d". "$SK/$n/"
+  done
+  ok "skills multi-fichiers copies depuis $SCRIPT_DIR/skills"
+fi
+# Commandes slash (audit, deploy, fix, guard, refactor, review, spec, status, test, feature, retrospective, init-project) : copiees depuis commands/ du depot.
+if [ -d "$SCRIPT_DIR/commands" ]; then
+  mkdir -p "$CLAUDE_DIR/commands"
+  cp "$SCRIPT_DIR"/commands/*.md "$CLAUDE_DIR/commands/"
+  ok "commandes copiees depuis $SCRIPT_DIR/commands"
+fi
+mkdir -p "$SK/admin-surface-securisee"
+cat > "$SK/admin-surface-securisee/SKILL.md" << '__SK_ADMIN__'
+---
+managed-by: claude-system-v5
+name: admin-surface-securisee
+description: Utiliser pour concevoir ou relire une surface d'administration (back-office) ou toute écriture sensible — hôte séparé, session courte, réauthentification, journal en ajout seul, idempotence, visibilité centralisée, réponses à liste blanche.
+---
+
+# Surface d'administration sûre (générique)
+
+Patterns, pas une stack : à adapter à Laravel, Nitro, Next ou FastAPI. Les cas du projet Brandself sont donnés comme EXEMPLES.
+
+## 1. Séparation
+- Hôte (ou préfixe) dédié ; toute route admin non reconnue répond 404 uniforme. L'admin ne sert aucun contenu public et réciproquement.
+- Session distincte, durée absolue courte ; connexion par un facteur fort (code à usage unique, passkey). Aucune impersonation.
+- Le code sécurité reste lisible : un module de décision d'hôte unique, testé, que nginx/le proxy double.
+
+## 2. Autorisation
+- Garde appelée en PREMIER dans chaque handler (rôle exigé, compte non suspendu), testée par un test STRUCTUREL qui parcourt les routes du dossier admin et échoue si une route n'est pas déclarée dans un contrat explicite.
+
+## 3. Écritures sensibles
+- Motif obligatoire (borné), réauthentification fraîche (code lié à la cible, tentatives limitées, usage unique consommé dans la transaction de l'action), clé d'idempotence (rejeu = même réponse, corps différent = 409).
+- Le type du service rend la réauthentification impossible à omettre (dépendance obligatoire, jamais `deps.reauth?`).
+- Une transaction : état + ligne de journal ; si le journal échoue, rien ne change.
+
+## 4. Journal d'audit
+- Table en ajout seul (déclencheur qui refuse UPDATE/DELETE/TRUNCATE), chaîne de hachage vérifiable, FK RESTRICT vers l'auteur.
+- Garde de valeurs à l'écriture : pas d'e-mail, de téléphone ni de secret ; valeurs courtes.
+
+## 5. Données exposées
+- Chaque schéma de réponse est strict (liste blanche) ; une clé sensible n'est tolérée que par exception NOMMÉE et justifiée, vérifiée par test.
+- Visibilité : un prédicat central (publié, non bloqué, titulaire actif) pour pages, API, fichiers, sitemap, caches. Cache de proxy : éviction à la suspension ; 404 jamais mis en cache `immutable`.
+
+## 6. Configuration d'exploitation
+- Registre de réglages typé ; chaque réglage de sécurité a un repli FERMÉ (lecture impossible = restrictif) et la lecture ne lève jamais.
+- Versions de configuration (plans, prix, prompts) immuables, avec aperçu d'impact à acquitter, retour arrière, activation programmée ; une grille de prix se valide avant production.
+- Valeur affichée vs facturée : le client renvoie le prix vu, le serveur compare et répond 409 si changé.
+
+## 7. Tests à exiger
+Réauth manquante / d'une autre cible ; rejeu et conflit d'idempotence ; journal en panne = aucune modification ; UPDATE/DELETE du journal = refus base ; 404 uniforme sans session ; visibilité sur toutes les surfaces ; concurrence (activations simultanées).
+
+## Exemples (Brandself, à titre d'illustration)
+- `DepsEcritureReauth` rend la réauth obligatoire pour suspendre/supprimer ; `journal_admin` en chaîne de hachage ; `sqlVitrinePublique` unique ; `reglages` avec repli fermé ; `prixAffiche` + `PRIX_CHANGE` ; contrat `CONTRAT` de routes admin + test de confidentialité.
+__SK_ADMIN__
+
+cat > "$CLAUDE_DIR/commands/feature.md" << '__CMD_FEATURE__'
+---
+managed-by: claude-system-v5
+description: Orchestration explicite d'une feature de bout en bout (le même protocole s'applique de toute façon par défaut)
+---
+Implémente de bout en bout : $ARGUMENTS
+
+Applique le PROTOCOLE ORCHESTRATION V5 du CLAUDE.md global :
+1. Classe (trivial → direct). Lis le tier (PROJECT_CONTEXT). Auto-escalation si auth/paiement/PII.
+2. architect → spec + critères d'acceptation Given/When/Then (+ contract/types si API, tier standard+).
+3. Backend/logique = TDD (tester RED → backend GREEN → refactor, max 3 cycles sinon escalade architect).
+   Frontend/UI = injection d'exemples existants + contract + implémentation + tests composant + ux-reviewer.
+4. regression-checker (impact existant) + reviewer SUR DIFF + e2e (tier standard+).
+5. Finale : mesure temps/tokens par phase + boucle d'apprentissage inline (propositions, tu choisis).
+Mets à jour PROJECT_STATE.md. Livrable : fichiers + sortie brute des tests + résumé 3 lignes.
+__CMD_FEATURE__
+ok "/feature (global)"
+
+# /retrospective global
+cat > "$CLAUDE_DIR/commands/retrospective.md" << '__CMD_RETRO__'
+---
+managed-by: claude-system-v5
+description: Analyse ISSUES.log (projet + global) et propose des guard-rules et améliorations de skills, à valider
+---
+Analyse manuelle de la boucle d'apprentissage (en plus de la finale automatique de /feature).
+
+1. Lis `ISSUES.log` du projet et `~/.claude/global-issues.log` s'il existe.
+2. Regroupe par pattern. Classe : projet-spécifique → guard-rule du projet · pattern stack (2+ projets)
+   → skill global · pattern universel → CLAUDE.md global.
+3. PRÉSENTE les propositions INLINE : « [1] … [2] … applique : [1][2][tout][aucun] ? ».
+4. Pour une guard-rule : génère la règle, TESTE-la (fichier violant + conforme) avant de l'activer.
+   Pour un skill/CLAUDE.md global : montre le diff, BACKUP avant d'écrire, applique sur confirmation.
+N'écris rien sans le choix de l'utilisateur.
+__CMD_RETRO__
+ok "/retrospective (global)"
+
+# ── Marqueur managed-by : les fichiers du kit gérés par le global le déclarent, pour que
+#    init-project --sync puisse les rafraîchir SANS écraser ce qu'un projet a personnalisé
+#    (supprimer la ligne managed-by d'un fichier = le détacher et le protéger). ────────────
+step "Marqueur managed-by (--sync non destructif)"
+mark_managed(){ # $1 = fichier à frontmatter YAML
+  [ -f "$1" ] || return
+  grep -q '^managed-by:' "$1" 2>/dev/null && return
+  IFS= read -r first < "$1" || return; [ "$first" = "---" ] || return
+  tmp=$(mktemp) && { echo '---'; echo 'managed-by: claude-system-v5'; tail -n +2 "$1"; } > "$tmp" && mv "$tmp" "$1"
+}
+_MM=0
+for f in "$AG"/*.md "$SK"/*/SKILL.md "$CLAUDE_DIR"/commands/feature.md "$CLAUDE_DIR"/commands/retrospective.md; do
+  [ -f "$f" ] && { mark_managed "$f"; _MM=$((_MM+1)); }
+done
+ok "managed-by posé sur $_MM fichiers (agents · skills · feature/retrospective)"
+
 step "Commande /init-project"
 if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/init-project.sh" ]; then
   cp "$SCRIPT_DIR/init-project.sh" "$CLAUDE_DIR/scripts/init-project.sh"
@@ -1582,6 +2334,12 @@ Initialise le projet courant pour le système multi-agent. Exécute le script :
 À partir de sa sortie : confirme en 3 lignes ce qui a été créé, rappelle de remplir
 PROJECT_CONTEXT.md (métier) et la stack + invariants dans CLAUDE.md, puis propose d'enchaîner
 avec /status puis /audit-rules. Ne relance jamais le script une seconde fois dans le même tour.
+
+Topologies (détectées et affichées) : single · monorepo · workspace (dossier sans .git contenant plusieurs dépôts).
+Options (à passer à la main, `bash ~/.claude/scripts/init-project.sh <options> <chemin>`) : `--detect` (simulation),
+`--per-repo` (workspace : kit léger dans chaque dépôt, pour le cloud), `--sync`, `--here`.
+Si le script REFUSE (« SOUS-DOSSIER du dépôt … »), relaye le message tel quel et propose la racine indiquée ;
+n'ajoute JAMAIS `--here` de ta propre initiative.
 __CMD_INIT__
 ok "/init-project créé (le /init natif de Claude Code n'est PAS écrasé)"
 
@@ -1590,19 +2348,19 @@ ok "/init-project créé (le /init natif de Claude Code n'est PAS écrasé)"
 # ══════════════════════════════════════════════════════════════════════
 echo ""
 echo -e "${YELLOW}╔══════════════════════════════════════════════════════╗${NC}"
-echo -e "${GREEN}  ✅  Système multi-agent v4 installé${NC}"
+echo -e "${GREEN}  ✅  Système multi-agent v5.3 installé${NC}"
 echo -e "${YELLOW}╚══════════════════════════════════════════════════════╝${NC}"
 echo ""
-echo -e "${BLUE}Agents (9) :${NC} architect · frontend · backend · tester · reviewer · devops"
+echo -e "${BLUE}Agents (10):${NC} architect · database · frontend · backend · tester · reviewer · devops"
 echo "             + e2e-tester · regression-checker · ux-reviewer"
-echo -e "${BLUE}Skills (14):${NC} ui-ux · playwright · ffmpeg · performance · react-ts · vue3 · nextjs"
-echo "             · react-native · laravel · fastapi · nitro · nginx · testing · security"
+echo -e "${BLUE}Skills (19):${NC} ui-ux · playwright · ffmpeg · performance · react-ts · vue3 · nextjs · react-native"
+echo "             · laravel · fastapi · nitro · hono · drizzle · monorepo · mcp-server · temporal · nginx · testing · security"
 echo -e "${BLUE}Hooks :${NC} PreToolUse (guard bloquant) · SubagentStop (gate tests) · SessionStart (STATE)"
 echo -e "${BLUE}Settings :${NC} react-ts/nginx/testing réactivés · permissions.ask (validation actions sensibles)"
 echo ""
 echo -e "${BLUE}À faire :${NC}"
 echo "  1. Redémarre tes sessions claude (agents/skills/commandes chargés au démarrage)"
-echo "  2. /agents  → vérifie les 9 agents"
+echo "  2. /agents  → vérifie les 10 agents"
 echo "  3. Nouveau projet : ouvre-le avec claude puis tape  /init-project"
 echo "     (le /init natif reste dispo pour générer un CLAUDE.md ; /init-project = notre système)"
 echo ""

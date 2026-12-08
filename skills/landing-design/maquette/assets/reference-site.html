@@ -1,0 +1,334 @@
+<!doctype html>
+<!-- REFERENCE IMPLEMENTATION (ORA Wellness, Douala). Copy, then replace content: see references/file-map.md. Images are injected by scripts/build.py at /*IMGS*/ and /*VIDS*/ -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ORA Wellness – Prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--ink:#0d0709;--cream:#F6F1EC;--mau:#8A4A5E;--blush:#F2CFD8;--lime:#D6F03A;--serif:'Cormorant Garamond',Georgia,serif}
+html{scroll-behavior:smooth;scroll-padding-top:70px}*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--cream);font:300 16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:rgba(13,7,9,.7);backdrop-filter:blur(10px)}
+a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit}
+header{position:fixed;top:0;left:0;right:0;z-index:25;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:calc(14px + env(safe-area-inset-top,0px)) 5vw 14px;transition:background .4s,top .5s cubic-bezier(.2,.7,.2,1)}header.hd{top:-120px}
+header.sc{background:rgba(13,7,9,.78);backdrop-filter:blur(12px)}
+.logo{font:500 28px var(--serif);letter-spacing:.32em}
+nav a{font-size:12px;letter-spacing:.18em;text-transform:uppercase;margin:0 14px;opacity:.85}nav a:hover{opacity:1}
+#mb{display:none;background:none;border:0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;min-height:44px;cursor:pointer}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border:1px solid rgba(246,241,236,.5);border-radius:2px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;background:none;cursor:pointer;transition:.3s}
+.pill:hover,.pill.on{background:var(--cream);color:var(--ink)}
+.big{background:var(--lime);color:var(--ink);border-color:var(--lime);min-height:52px;padding:0 34px;font-weight:500}.big:hover{background:var(--cream)}
+.lt{background:var(--cream);color:var(--ink)}.lt .pill{border-color:rgba(13,7,9,.35)}.lt .pill:hover,.lt .pill.on{background:var(--ink);color:var(--cream)}.lt .big{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+section{position:relative;padding:14vh 5vw}
+.ey{margin:0 0 18px;font-size:12px;letter-spacing:.3em;text-transform:uppercase;opacity:.7}
+h2{margin:0 0 28px;font:400 clamp(44px,6.5vw,92px)/1.04 var(--serif)}h2 em{color:var(--blush)}.lt h2 em{color:var(--mau)}
+.mk{display:block;overflow:hidden;padding-bottom:.08em}.mk>span{display:block;translate:0 110%;transition:translate 1.3s cubic-bezier(.2,.7,.2,1)}.mk.in>span{translate:0 0}
+.mut{max-width:34em;opacity:.75;margin:0 0 28px}
+.bgc{position:absolute;inset:0;overflow:hidden}.pic{position:absolute;inset:-12%;background:center/cover no-repeat;translate:0 var(--ty,0px);scale:var(--z,1)}
+.tint{position:absolute;inset:0}.shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(13,7,9,.78),rgba(13,7,9,.08) 55%,rgba(13,7,9,.35))}
+.it{position:relative;overflow:hidden;margin:0}.it .bgc{clip-path:inset(0 0 100% 0);transition:clip-path 1.6s cubic-bezier(.7,0,.2,1)}.it.d2 .bgc{clip-path:inset(0 100% 0 0)}.it.d3 .bgc{clip-path:inset(100% 0 0 0)}.it.in .bgc{clip-path:inset(0)}
+.it b{position:absolute;left:16px;bottom:14px;z-index:2;font:400 11px Inter;letter-spacing:.3em;text-transform:uppercase;opacity:0;transition:opacity 1s .9s}.it.in b{opacity:1}
+.hero{height:100svh;min-height:600px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding-bottom:calc(16vh + env(safe-area-inset-bottom,0px))}
+.hero>.bgc{animation:kb 22s ease-out both}@keyframes kb{from{scale:1.18}}
+.hero>*:not(.bgc){position:relative;z-index:2}
+.hero h1{margin:0 0 20px;font:400 clamp(60px,11vw,170px)/.95 var(--serif);max-width:8em}
+.w{display:inline-block;opacity:0;translate:0 70px;animation:up 1.5s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--i)*.2s + .3s)}@keyframes up{to{opacity:1;translate:0 0}}
+.sub{max-width:30em;margin:0 0 32px;font-size:18px;opacity:.9}.cta{display:flex;flex-wrap:wrap;gap:12px}
+.bar{position:absolute!important;left:5vw;right:5vw;bottom:calc(5vh + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px 36px;padding-top:16px;border-top:1px solid rgba(246,241,236,.3);font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.g2{display:grid;grid-template-columns:1.1fr .9fr;gap:6vw;align-items:center}
+.g2 figure{position:relative;aspect-ratio:4/5;overflow:hidden;margin:0}
+.pil{display:grid;grid-template-columns:repeat(3,1fr);gap:4vw;margin-top:10vh;border-top:1px solid rgba(13,7,9,.2);padding-top:32px}.pil b{display:block;font:400 34px var(--serif);margin-bottom:6px}.pil span{opacity:.75}
+.acc{display:flex;height:80svh;gap:6px}
+.pn{position:relative;flex:1;min-width:0;overflow:hidden;cursor:pointer;transition:flex 1.1s cubic-bezier(.7,0,.2,1)}.pn.on{flex:6}
+.pn .pic{scale:1.12;transition:scale 1.6s}.pn.on .pic{scale:1}
+.vt{position:absolute;left:50%;bottom:28px;translate:-50% 0;writing-mode:vertical-rl;rotate:180deg;font:400 30px var(--serif);z-index:2;transition:opacity .4s}.pn.on .vt{opacity:0}
+.pc{position:absolute;left:28px;right:28px;bottom:28px;z-index:2;max-width:460px;opacity:0;translate:0 20px;transition:opacity .8s .3s,translate .8s .3s}.pn.on .pc{opacity:1;translate:0 0}
+.pc h3{margin:0 0 8px;font:400 clamp(48px,6vw,84px)/1 var(--serif)}.pc p{margin:0 0 10px}.pc i{display:block;margin-bottom:18px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.75;font-style:normal}
+.pl{display:grid;grid-template-columns:.8fr 1.2fr;gap:6vw}
+.tabs,.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:14px}.tabs .pill,.chips .pill{flex:0 0 auto;min-height:40px;padding:0 18px}
+.rw{display:grid;grid-template-columns:90px 1fr auto;gap:16px;align-items:center;padding:20px 0;border-bottom:1px solid rgba(13,7,9,.18);animation:pop .7s both;animation-delay:calc(var(--i)*.08s)}@keyframes pop{from{opacity:0;translate:0 24px}}
+.rw b{font:400 38px var(--serif)}.rw span{font-size:20px}.rw small{display:block;opacity:.6;font-size:13px}
+.note{margin:24px 0 0;font:italic 14px var(--serif);opacity:.6}
+.pv{position:fixed;left:0;top:0;width:240px;height:300px;background:center/cover;z-index:50;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:0 20px 60px rgba(0,0,0,.4)}.pv.on{opacity:1}
+.ros{border-top:1px solid rgba(246,241,236,.2)}.rr{display:grid;grid-template-columns:60px 1fr 1.4fr auto;gap:16px;align-items:baseline;padding:28px 0;border-bottom:1px solid rgba(246,241,236,.2);transition:padding .4s,background .4s}.rr:hover{padding-left:20px;background:rgba(138,74,94,.2)}
+.rr b{font:400 clamp(32px,4.4vw,60px)/1 var(--serif)}.rr em{font-style:normal;opacity:.75}.rr i{font-style:normal;font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.7}
+.gl{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:2vw;align-items:start;margin-top:40px}.gc{display:grid;gap:2vw}
+.cf{display:grid;grid-template-columns:1fr 1fr;gap:6vw;align-items:center}
+.stk{position:relative;height:min(80svh,680px)}.stk .it{position:absolute}.stk .a{left:0;top:0;width:68%;aspect-ratio:4/3}.stk .b{right:0;bottom:0;width:58%;aspect-ratio:1/1;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.mn{display:grid;grid-template-columns:1fr 1fr;gap:20px 4vw}.mn h4{margin:0 0 8px;font:400 28px var(--serif);color:var(--mau)}.mn p{margin:0;opacity:.8;font-size:15px}.mn div:first-child{grid-column:1/-1}
+.tf{overflow:hidden;color:var(--cream)}.tf .bgc{z-index:0}.tf>*:not(.bgc){position:relative;z-index:2}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.plan{border:1px solid rgba(246,241,236,.3);padding:34px;display:flex;flex-direction:column;gap:6px;min-height:320px;background:rgba(13,7,9,.4);backdrop-filter:blur(16px)}.plan.hl{background:rgba(74,22,38,.6)}
+.plan b{font:400 42px/1.05 var(--serif)}.plan span{opacity:.8;font-size:14px}.plan .pill{margin-top:auto;align-self:flex-start}
+.ex{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:24px;font-size:14px}.ex span{opacity:.85}
+.ag{display:grid;grid-template-columns:1fr 1fr;gap:8vh 3vw}.ag article:nth-child(even){margin-top:10vh}
+.ag figure{position:relative;aspect-ratio:4/3;overflow:hidden;margin:0 0 20px}.ag .pic{transition:scale 1.4s}.ag article:hover .pic{scale:1.07}
+.ag h3{margin:6px 0 8px;font:400 clamp(30px,3.6vw,48px)/1.05 var(--serif)}.ag p{margin:0 0 12px;opacity:.75;max-width:30em}.ag small{font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:var(--blush)}
+.fq{display:grid;grid-template-columns:.7fr 1.3fr;gap:6vw}
+details{border-bottom:1px solid rgba(13,7,9,.2)}summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:24px 0;font:400 clamp(24px,2.6vw,34px)/1.15 var(--serif)}summary::-webkit-details-marker{display:none}summary::after{content:"+";transition:rotate .3s}details[open] summary::after{rotate:45deg}details p{margin:0 0 24px;max-width:38em;opacity:.8}
+.ct{overflow:hidden}.ct>*:not(.bgc){position:relative;z-index:2}.ct .g{display:grid;grid-template-columns:1fr 1fr;gap:6vw}
+.ct dl{margin:0}.ct dt{margin-top:20px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;opacity:.65}.ct dd{margin:4px 0 0;font:400 24px var(--serif)}
+.fm{display:grid;gap:12px;background:rgba(13,7,9,.5);backdrop-filter:blur(16px);padding:32px;border:1px solid rgba(246,241,236,.25)}
+.fm input,.fm select,.fm textarea{width:100%;min-height:48px;padding:10px 14px;background:rgba(246,241,236,.08);border:1px solid rgba(246,241,236,.3);border-radius:2px}.fm option{color:#000}
+footer{padding:36px 5vw calc(36px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.cfh{position:relative;height:min(70svh,640px);margin:-14vh -5vw 10vh;overflow:hidden;display:flex;align-items:flex-end;padding:0 5vw 8vh;color:var(--cream)}.cft{position:relative;z-index:2}.cfh h2{margin:0}.cfh h2 em{color:var(--blush)}
+.cfm{display:grid;grid-template-columns:repeat(4,1fr);gap:4vw;margin-bottom:10vh}.cfm .mut{grid-column:1/-1;margin:0 0 4vh;font-size:20px;max-width:36em}.cfm h4{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(13,7,9,.25);font:400 32px var(--serif);color:var(--mau)}.cfm ul{margin:0;padding:0;list-style:none}.cfm li{padding:7px 0;opacity:.85}
+.cfp{display:grid;grid-template-columns:1.4fr 1fr;gap:3vw;align-items:end}.cfp figure{position:relative;margin:0;overflow:hidden}.cfp .w1{aspect-ratio:16/10}.cfp .w2{aspect-ratio:1/1}
+.fi{opacity:0;translate:0 40px;transition:opacity 1.2s,translate 1.2s cubic-bezier(.2,.7,.2,1)}.fi.in{opacity:1;translate:0 0}
+.pb{display:block;position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--lime);z-index:3}.run .pn.on .pb{animation:pb 5s linear forwards}@keyframes pb{to{width:100%}}
+html{overflow-x:clip;interpolate-size:allow-keywords}section,footer{overflow-x:clip}
+.g2>*,.pl>*,.fq>*,.ct .g>*,.ag>*,.cfm>*,.cfp>*,.gl>*,.gc>*{min-width:0}
+nav a{position:relative}nav a::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:1px;background:currentColor;scale:0 1;transform-origin:left;transition:scale .4s cubic-bezier(.2,.7,.2,1)}nav a:hover::after{scale:1 1}
+.cfm h4{position:relative;border-bottom:0}.cfm h4::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:0;background:rgba(13,7,9,.35);transition:width 1.3s cubic-bezier(.2,.7,.2,1) .2s}.cfm .in h4::after{width:100%}
+.cfm>.fi{transition-delay:calc(var(--i)*.15s)}.cfm li{opacity:0;translate:-14px 0;transition:opacity .8s,translate .8s}.cfm .in li{opacity:.85;translate:0 0;transition-delay:calc(var(--i)*.15s + var(--k)*.09s + .35s)}
+details.fi{transition:opacity 1.2s calc(var(--i)*.1s),translate 1.2s calc(var(--i)*.1s),background .4s}details:hover{background:rgba(138,74,94,.07)}details[open] p{animation:fa .7s cubic-bezier(.2,.7,.2,1)}@keyframes fa{from{opacity:0;translate:0 -12px}}
+details::details-content{block-size:0;overflow:hidden;transition:block-size .5s ease,content-visibility .5s allow-discrete}details[open]::details-content{block-size:auto}
+.ph{position:relative;height:88svh;min-height:560px;overflow:hidden;display:flex;align-items:flex-end;padding:0 5vw 10vh}.ph.v-c{align-items:center;justify-content:center;text-align:center}.ph>.bgc{animation:kb 22s ease-out both}
+.pht{position:relative;z-index:2;max-width:980px}.v-c .pht{margin:auto}.ph h1{margin:0 0 16px;font:400 clamp(72px,14vw,220px)/.9 var(--serif)}.ph .sub{max-width:30em;margin:0 0 28px;font-size:19px}.v-c .sub{margin-inline:auto}.v-c .cta{justify-content:center}
+.bkl{display:inline-block;margin-bottom:28px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.8}.gh{position:absolute;right:-2vw;top:14vh;z-index:1;font:400 22vw/1 var(--serif);color:transparent;-webkit-text-stroke:1px rgba(246,241,236,.28);pointer-events:none}
+.fxs{padding-block:9vh}.fx{display:grid;grid-template-columns:repeat(3,1fr);gap:4vw}.fx b{display:block;font:400 clamp(44px,6vw,88px)/1 var(--serif)}.fx span{opacity:.75}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:6vw;align-items:center}.sp.rv2 figure{order:-1}.sp figure{position:relative}
+.cd{display:grid;grid-template-columns:repeat(3,1fr);gap:3vw}.cd figure{position:relative;margin:0 0 18px}.cd small{font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:var(--mau)}.cd h3{margin:6px 0 8px;font:400 clamp(30px,3vw,42px)/1.05 var(--serif)}.cd p{margin:0 0 14px;opacity:.8}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:3vw}.st b{display:block;font:400 clamp(44px,5vw,72px)/1 var(--serif);color:var(--mau)}.st span{display:block;padding-top:12px;border-top:1px solid rgba(13,7,9,.25)}.dk .st b{color:var(--blush)}.dk .st span{border-color:rgba(246,241,236,.3)}
+.mt{display:flex;gap:clamp(8px,2vw,24px);justify-content:center;margin-bottom:6vh}.mt i{width:clamp(20px,4.4vw,56px);height:clamp(90px,18vw,200px);border:1px solid rgba(246,241,236,.5);border-radius:3px;background:linear-gradient(rgba(138,74,94,.35),rgba(138,74,94,.08))}.mtx{margin:0 auto;text-align:center;font:400 clamp(30px,4.4vw,64px)/1.12 var(--serif);max-width:18em}
+.gs{padding-block:8vh}.gr{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:2vw;align-items:start}.gr figure{position:relative;margin:0}
+.wd{grid-template-columns:230px 1fr auto}.pr{display:flex;align-items:baseline;gap:14px;padding:16px 0;font-size:19px}.pr i{flex:1;border-bottom:1px dotted currentColor;opacity:.4}.pr b{font:400 28px var(--serif)}
+.nx{position:relative;overflow:hidden;min-height:80svh;display:flex;align-items:center;justify-content:center;text-align:center}.nxc{position:relative;z-index:2}.nxl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:28px}
+.lt .ros,.lt .rr{border-color:rgba(13,7,9,.2)}.lt .rr:hover{background:rgba(138,74,94,.08)}.dk details{border-bottom-color:rgba(246,241,236,.2)}.dk details:hover{background:rgba(246,241,236,.05)}
+@media (max-width:900px){nav{position:fixed;inset:0;background:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px;z-index:-1;visibility:hidden;clip-path:circle(0 at 88% 4%);transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility 0s .8s}body.mo nav{visibility:visible;clip-path:circle(150% at 88% 4%);transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility 0s}nav a{font:400 44px var(--serif);letter-spacing:0;text-transform:none;margin:0;opacity:0;translate:0 30px;transition:opacity .6s,translate .6s}body.mo nav a{opacity:1;translate:0 0}body.mo nav a:nth-child(1){transition-delay:.3s}body.mo nav a:nth-child(2){transition-delay:.36s}body.mo nav a:nth-child(3){transition-delay:.42s}body.mo nav a:nth-child(4){transition-delay:.48s}body.mo nav a:nth-child(5){transition-delay:.54s}body.mo nav a:nth-child(6){transition-delay:.6s}#mb{display:block}header .pill{display:none}header.sc{backdrop-filter:none;background:rgba(13,7,9,.94)}
+.g2,.pl,.cf,.fq,.ct .g,.ag{grid-template-columns:1fr}.pil{grid-template-columns:1fr}.acc{flex-direction:column;height:92svh}.vt{writing-mode:horizontal-tb;rotate:0deg;left:24px;top:50%;bottom:auto;translate:0 -50%}.pn.on{flex:7}
+.rr{grid-template-columns:40px 1fr}.rr em,.rr i{grid-column:2}.gl{grid-template-columns:1fr 1fr}.gl .gc:nth-child(3){grid-column:1/-1;grid-template-columns:1fr 1fr}.ag article:nth-child(even){margin-top:0}.stk{height:70svh}.pv{display:none}.cfm{grid-template-columns:1fr 1fr}.cfp{grid-template-columns:1fr}.cfh{height:60svh}.sp,.cd,.fx{grid-template-columns:1fr}.gr{grid-template-columns:1fr 1fr}.gr figure:nth-child(3){grid-column:1/-1}.wd{grid-template-columns:1fr auto}.wd b{grid-column:1/-1;font-size:28px}.sp figure{order:-1}.ph{height:80svh}}
+@media (hover:none){.pv{display:none}}
+@media (prefers-reduced-motion:reduce){.w{animation:none;opacity:1;translate:none}.hero>.bgc{animation:none}.mk>span{translate:none;transition:none}.rw{animation:none}.fi,details.fi{opacity:1;translate:none;transition:none}.cfm li{opacity:.85;translate:none;transition:none}.it .bgc{transition:none}.run .pn.on .pb{animation:none}}
+[hidden]{display:none!important}
+#vh{height:60svh;min-height:420px;padding-bottom:8vh}
+nav{display:flex;align-items:stretch;align-self:stretch}nav>a{display:flex;align-items:center}
+.dd{display:flex;align-items:center;margin-bottom:-14px;padding-bottom:14px}
+.ddb{display:flex;align-items:center;height:100%;padding:0 14px;background:none;border:0;color:inherit;font-size:12px;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;opacity:.85}.ddb::after{content:"";width:5px;height:5px;margin-left:8px;border:solid currentColor;border-width:0 1px 1px 0;rotate:45deg;translate:0 -2px;transition:rotate .3s}.dd:hover .ddb::after{rotate:225deg}
+.mega{position:absolute;left:0;right:0;top:100%;display:grid;gap:20px;padding:28px 5vw 40px;background:rgba(13,7,9,.97);backdrop-filter:blur(14px);border-top:1px solid rgba(246,241,236,.12);opacity:0;visibility:hidden;translate:0 -12px;transition:opacity .4s,translate .5s cubic-bezier(.2,.7,.2,1),visibility 0s .4s}
+.dd:hover .mega,.dd:focus-within .mega{opacity:1;visibility:visible;translate:0 0;transition-delay:0s}
+.mega.m6{grid-template-columns:repeat(6,1fr)}.mega.m4{grid-template-columns:repeat(4,1fr)}
+.mega a{display:block;margin:0;text-transform:none;letter-spacing:0;font-size:inherit;opacity:1}.mega a::after{display:none}
+.mci{position:relative;aspect-ratio:4/5;overflow:hidden;margin-bottom:12px}.mci .pic{transition:scale 1s}.mega a:hover .mci .pic{scale:1.08}
+.mega b{display:block;font:400 30px var(--serif)}.mega span{font-size:13px;opacity:.7}
+.mega.m4 a{padding:18px 0;border-bottom:1px solid rgba(246,241,236,.15);transition:padding .4s}.mega.m4 a:hover{padding-left:16px}
+.navr{display:none}
+#lb{width:100vw;max-width:none;height:100svh;max-height:none;margin:0;padding:0;border:0;background:rgba(13,7,9,.96);color:var(--cream)}#lb:not([open]){display:none}#lbi{position:absolute;inset:8vh 8vw;background:center/contain no-repeat}
+.lbx,.lbn{position:absolute;z-index:2;width:56px;height:56px;background:none;border:0;color:inherit;font-size:40px;cursor:pointer}.lbx{top:12px;right:12px}.lbn{top:50%;translate:0 -50%}.lp{left:12px}.ln{right:12px}
+@media (max-width:900px){
+nav{overflow:auto;justify-content:flex-start!important;align-items:stretch!important;padding:90px 7vw 40px;gap:0!important}
+.dd{display:block;margin:0;padding:0}.ddb{display:block;height:auto;padding:16px 0 4px;font-size:11px;letter-spacing:.3em;opacity:.55;pointer-events:none}.ddb::after{display:none}
+.mega{position:static;display:block!important;opacity:1;visibility:visible;translate:none;background:none;backdrop-filter:none;border:0;padding:0 0 8px}
+.mci,.mega span{display:none}.mega a{padding:4px 0;border:0}.mega b{font:400 34px var(--serif)}.mega.m4 a:hover{padding-left:0}
+nav>a{display:block;font:400 34px var(--serif);padding:6px 0;text-transform:none;letter-spacing:0}
+header .navr{display:inline-flex;margin-top:24px;align-self:flex-start;font:500 12px Inter;letter-spacing:.16em;text-transform:uppercase;min-height:52px;align-items:center}
+}
+.mci{aspect-ratio:3/2}.mega{padding:22px 5vw 26px}.mega b{font-size:24px}.mgb{grid-column:1/-1;display:flex;gap:28px;padding-top:16px;border-top:1px solid rgba(246,241,236,.15)}.mgb a{font-size:12px!important;letter-spacing:.2em!important;text-transform:uppercase!important}
+.lbk{cursor:zoom-in}
+.ex{height:340svh;padding:0!important}.exp{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;align-items:center}.ext{display:flex;align-items:center;gap:5vw;padding:0 8vw;will-change:translate}
+.exf{position:relative;flex:0 0 auto;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}.exf figcaption{position:absolute;left:16px;bottom:14px;z-index:2;font:400 11px Inter;letter-spacing:.3em;text-transform:uppercase}
+.exg{position:absolute;left:100vw;top:50%;translate:0 -50%;font:400 30vw/1 var(--serif);color:transparent;-webkit-text-stroke:1px rgba(246,241,236,.1);white-space:nowrap;pointer-events:none}.exh{position:absolute;left:8vw;top:calc(12svh + env(safe-area-inset-top,0px));z-index:2;margin:0}
+.rlw{overflow:hidden}.rls{display:flex;align-items:flex-start;gap:2vw;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 0 6vh;scrollbar-width:none}.rls::-webkit-scrollbar{display:none}
+.rl{position:relative;flex:0 0 min(62vw,300px);aspect-ratio:9/16;overflow:hidden;margin:0;scroll-snap-align:start}.rl:nth-child(even){margin-top:7vh}.rl .pic{animation:pan var(--d) ease-in-out infinite alternate}.rl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rl figcaption{position:absolute;left:16px;bottom:14px;z-index:2;font:400 11px Inter;letter-spacing:.3em;text-transform:uppercase}@keyframes pan{from{scale:1.05;translate:0 0}to{scale:1.3;translate:-5% -6%}}
+.msn{columns:3 260px;column-gap:2vw;margin-top:20px}.msn .it{display:block;break-inside:avoid;margin-bottom:2vw}.msn .pic{filter:saturate(.75);transition:scale 1s,filter .6s}.msn .it:hover .pic{filter:saturate(1.1);scale:1.06}
+@media (max-width:900px){.exf{height:46svh!important}.ex{height:300svh}.msn{columns:2}.mega{display:grid!important;grid-template-columns:1fr 1fr}.mega b{font:400 28px var(--serif)}.mgb{grid-column:1/-1;flex-wrap:wrap;gap:6px 20px;padding-top:10px}.mgb a{font:400 11px Inter!important;letter-spacing:.2em!important}}
+@media (prefers-reduced-motion:reduce){.rl .pic{animation:none}}
+.rlc{display:flex;gap:8px;margin:-10px 0 22px}.rlc .pill{padding:0 22px;font-size:18px;letter-spacing:0}
+@media (max-width:900px){.mega.m6,.mega.m4{grid-template-columns:1fr 1fr!important}nav{overflow-x:hidden;width:100%}.mega{width:100%;min-width:0}.mega a{min-width:0}header{max-width:100vw}}
+</style>
+</head>
+<body id="top">
+<header id="hd"><a class="logo" href="#top">ORA</a><nav id="nv"><div class="dd"><button class="ddb" type="button">Découvrir</button><div class="mega m6" id="mg1"></div></div><a href="#planning">Planning</a><a href="#galerie">Galerie</a><a href="#rejoindre">Rejoindre</a><a class="pill big navr" href="https://wa.me/237671990990">Réserver</a></nav><a class="pill" href="https://wa.me/237671990990">Réserver</a><button id="mb">Menu</button></header>
+
+<main id="home"><section id="vh" class="ph dk v-l" hidden></section><section class="hero dk" id="hero"><h1><span class="w" style="--i:0">Bouger.</span> <span class="w" style="--i:1">Respirer.</span> <span class="w" style="--i:2">Se retrouver.</span></h1>
+<p class="sub w" style="--i:3">Salle de sport, padel, pilates reformer, yoga et café, sous un même toit à Bonapriso.</p>
+<div class="cta w" style="--i:4"><a class="pill big" href="https://wa.me/237671990990">Réserver un cours</a><a class="pill" href="#planning">Voir le planning</a></div>
+<div class="bar"><span>Bonapriso, Hydrocarbures · Douala</span><span>4,7 / 5 · 36 avis sur Addagio</span><span>Réservation par WhatsApp</span></div></section>
+
+<section class="lt" id="about"><div class="g2"><div><p class="ey">Notre philosophie</p><h2><span class="mk"><span>Plus qu’un lieu pour bouger.</span></span><span class="mk"><span><em>Un lieu où l’on se sent bien.</em></span></span></h2><p class="mut">ORA réunit une salle de sport, des terrains de padel, un studio de pilates reformer, des cours de yoga et un café healthy. Un seul endroit pour s’entraîner, récupérer et se retrouver.</p><a class="pill" href="#disciplines">Découvrir les disciplines</a></div><figure class="it d3" id="mf"></figure></div>
+<div class="pil"><div><b>Bouger</b><span>Salle, bootcamps du dimanche, padel et tournois.</span></div><div><b>Respirer</b><span>Pilates reformer, yoga et studio réservé aux femmes.</span></div><div><b>Se retrouver</b><span>Café, ateliers, événements et une vraie communauté.</span></div></div></section>
+
+<section class="dk" id="disciplines"><p class="ey">Disciplines</p><h2><span class="mk"><span>Cinq univers, un seul club.</span></span></h2><div class="acc" id="acc"></div></section>
+
+<section class="lt" id="planning"><div class="pl"><div><p class="ey">Planning</p><h2><span class="mk"><span>Réservez votre cours.</span></span></h2><p class="mut">Choisissez un jour et une discipline. La réservation se fait par WhatsApp, les places sont limitées.</p><div class="tabs" id="tabs"></div><div class="chips" id="chips"></div></div><div id="rows"></div></div><p class="note">Planning d’exemple, à remplacer par le vrai planning ORA.</p></section>
+<div class="pv" id="pv"></div>
+
+<section class="dk" id="coachs"><p class="ey">Coachs</p><h2><span class="mk"><span>Une équipe, <em>des personnalités.</em></span></span></h2>
+<div class="ros"><div class="rr"><span>01</span><b>Ryan Joseph</b><em>Coach invité · fondateur de la méthode Sáytara (pilates, yoga, mouvement)</em><i>2–15 nov</i></div>
+<div class="rr"><span>02</span><b>Fadel Ngom</b><em>Coach invité de padel · 7 ans de coaching, top 15, équipe nationale</em><i>Saison padel</i></div>
+<div class="rr"><span>03</span><b>Olibi</b><em>Coach du Sunday Bootcamp, sur le terrain de padel</em><i>Dimanche</i></div>
+<div class="rr"><span>04</span><b>Julien</b><em>Coach fitness · défis et challenges de la salle</em><i>Fitness</i></div></div>
+<p class="note">Portraits des coachs à ajouter.</p></section>
+
+<section class="dk" id="lieu" style="padding-top:0"><p class="ey">Le lieu</p><h2><span class="mk"><span>Un club pensé pour durer.</span></span></h2><p class="mut">Salle de sport, terrains de padel, studio de pilates reformer et café : tout se vit au même endroit.</p><div class="gl" id="gl"></div></section>
+
+<section class="lt" id="carte"><div class="cfh" id="cfh"><div class="cft"><p class="ey">ORA Café</p><h2><span class="mk"><span>Mieux manger <em>pour mieux bouger.</em></span></span></h2></div></div>
+<div class="cfm"><p class="mut">Brunch, boissons et healthy snacks, pensés pour accompagner l’entraînement comme la pause.</p>
+<div class="fi" style="--i:0"><h4>Verrines</h4><ul><li>Yaourt grec aux fruits rouges</li><li>Yaourt grec aux dattes</li><li>Yaourt grec banane avocat</li><li>Oatmeal vanille</li></ul></div>
+<div class="fi" style="--i:1"><h4>Salades &amp; bowls</h4><ul><li>Salade de feta et crackers</li><li>Salade de crevettes</li><li>Power bowl</li></ul></div>
+<div class="fi" style="--i:2"><h4>Bouchées</h4><ul><li>Tartine avocat-œufs</li><li>Bouchées de poulet</li><li>Brochettes de fruits</li><li>Banana bread</li></ul></div>
+<div class="fi" style="--i:3"><h4>Boissons</h4><ul><li>Cafés et lattes</li><li>Frappés</li><li>Jus</li></ul></div></div>
+<p style="margin:0 0 8vh"><a class="pill" href="#cafe">Voir le café en détail</a></p><div class="cfp" id="cfp"></div></section>
+
+<section class="tf dk" id="tarifs"><p class="ey">Tarifs</p><h2><span class="mk"><span>Rejoindre ORA</span></span></h2><div class="plans">
+<div class="plan"><b>Fitness</b><span>Accès à la salle et aux coachs</span><span>Prix à confirmer</span><a class="pill" href="https://wa.me/237671990990">Rejoindre</a></div>
+<div class="plan"><b>Pilates &amp; Studio</b><span>Reformer et cours en petit groupe</span><span>Prix à confirmer</span><a class="pill" href="https://wa.me/237671990990">Rejoindre</a></div>
+<div class="plan hl"><b>Jeune −21 ans</b><span>75 000 FCFA par mois</span><span>400 000 FCFA pour 6 mois</span><a class="pill big" href="https://wa.me/237671990990">Rejoindre</a></div></div>
+<div class="ex"><span>Sunday Bootcamp · 15 000 FCFA</span><span>Coaching personnel 13–21 ans · 15 000 FCFA la séance, pack de 10 à 130 000 FCFA</span></div></section>
+
+<section class="dk" id="agenda"><p class="ey">À l’affiche</p><h2><span class="mk"><span>La vie du club</span></span></h2><div class="ag" id="ag"></div></section>
+
+<section class="lt" id="faq"><div class="fq"><div><p class="ey">Questions fréquentes</p><h2><span class="mk"><span>Avant de venir</span></span></h2><p class="mut">Une autre question ? Écrivez-nous sur WhatsApp.</p></div><div>
+<details class="fi" style="--i:0" open><summary>Que dois-je apporter à un cours de pilates ?</summary><p>Des chaussettes antidérapantes, une bouteille d’eau, une serviette, une tenue confortable, un élastique pour les cheveux et un esprit positif.</p></details>
+<details class="fi" style="--i:1"><summary>Comment réserver un cours ?</summary><p>Par WhatsApp au +237 6 71 99 09 90. Les places sont limitées, par exemple 8 par cours au Studio.</p></details>
+<details class="fi" style="--i:2"><summary>Le Studio est-il mixte ?</summary><p>Non. Le Studio est un espace réservé aux femmes : salle fermée, lumière douce, 8 places par cours.</p></details>
+<details class="fi" style="--i:3"><summary>Y a-t-il des offres pour les jeunes et les enfants ?</summary><p>Oui : tarif jeune −21 ans pour la salle, coaching personnel dès 13 ans, académie de padel (4 à 13 ans), danse (2 à 11 ans) et vacances actives.</p></details>
+<details class="fi" style="--i:4"><summary>Où se trouve ORA ?</summary><p>À Bonapriso, Hydrocarbures, à Douala.</p></details></div></div></section>
+
+<section class="ct dk" id="contact"><div class="g"><div><p class="ey">Contact</p><h2><span class="mk"><span>Trouvez votre ORA</span></span></h2><dl><dt>Adresse</dt><dd>Bonapriso, Hydrocarbures, Douala</dd><dt>Téléphone et WhatsApp</dt><dd>+237 6 71 99 09 90</dd><dt>Horaires</dt><dd>À confirmer</dd><dt>Réseaux</dt><dd><a href="https://instagram.com/ora.cameroon">Instagram</a> · <a href="#">TikTok</a></dd></dl><p><a class="pill" href="https://www.google.com/maps/search/?api=1&amp;query=ORA+Wellness+Bonapriso+Douala">Voir sur Google Maps</a></p></div>
+<form class="fm" id="fm"><input id="fn" placeholder="Votre nom" required><select id="fd"><option>Fitness</option><option>Padel</option><option>Pilates</option><option>Studio</option><option>Académie</option><option>Café</option></select><textarea id="fx" rows="4" placeholder="Votre message"></textarea><button class="pill big" type="submit">Envoyer sur WhatsApp</button></form></div></section>
+</main><main id="pg" hidden></main><footer><span>ORA Wellness · Bonapriso</span><span>@ora.cameroon</span><span>© 2026</span></footer>
+
+<dialog id="lb"><button class="lbx" id="lbc" aria-label="Fermer">×</button><button class="lbn lp" id="lbp" aria-label="Précédent">‹</button><div id="lbi"></div><button class="lbn ln" id="lbn" aria-label="Suivant">›</button></dialog>
+<script>
+(function(){
+var $=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))},E=function(i){return document.getElementById(i)};
+var VIDS=/*VIDS*/[];
+var IMG=/*IMGS*/[];
+var K={yoga:0,med:1,padel:2,b1:3,b2:4,latte:5,kids:6,reform:7,squat:8,group:9};
+function bg(n,t,o,c,s){return '<div class="bgc '+(c||'')+'"><div class="pic" style="background-image:url('+IMG[K[n]]+')"></div><div class="tint" style="background:'+t+';opacity:'+(o==null?.3:o)+'"></div>'+(s?'':'<div class="shade"></div>')+'</div>'}
+E('hero').insertAdjacentHTML('afterbegin',bg('yoga','#4A1626',.4,'auto'));
+E('mg1').innerHTML=[['fitness','group','#8a2a45','Fitness','Force, rythme'],['padel','padel','#1E4FC2','Padel','Tournois, académie'],['pilates','reform','#8A4A5E','Pilates','Reformer, hot pilates'],['studio','med','#4a2a38','Studio','Réservé aux femmes'],['academie','kids','#8A4A5E','Académie','Enfants de 2 à 13 ans'],['cafe','latte','#4A1626','Café','Healthy et brunch']].map(function(m){return '<a href="#'+m[0]+'"><div class="mci">'+bg(m[1],m[2],.22,'',1)+'</div><b>'+m[3]+'</b><span>'+m[4]+'</span></a>'}).join('')+'<div class="mgb"><a href="#philosophie">L’esprit ORA</a><a href="#coachs">Coachs</a><a href="#evenements">Événements</a><a href="#contact">Contact</a></div>';
+E('mf').innerHTML=bg('reform','#8A4A5E',.18,'auto',1);
+E('tarifs').insertAdjacentHTML('afterbegin',bg('squat','#4A1626',.6,'auto'));
+E('contact').insertAdjacentHTML('afterbegin',bg('med','#0d0709',.6,'auto'));
+/* disciplines */
+var AC=[['group','Fitness','Salle équipée, coachs ORA, challenges et bootcamps.','Salle · Coachs · Challenges','#8a2a45'],['padel','Padel','Terrains, tournois, coachs invités et académie.','Terrains · Tournois · Académie','#1E4FC2'],['reform','Pilates','Pilates reformer et cours animés par des professionnels.','Reformer · Hot Pilates','#8A4A5E'],['med','Studio','Un cocon réservé aux femmes : salle fermée, lumière douce, 8 places par cours.','Yoga · Femmes · 8 places','#4a2a38'],['kids','Académie','Padel dès 4 ans, danse dès 2 ans et vacances actives.','Padel · Danse · Vacances','#8A4A5E']];
+var acc=E('acc');acc.innerHTML=AC.map(function(a,i){return '<div class="pn'+(i?'':' on')+'" tabindex="0">'+bg(a[0],a[4],.3)+'<b class="pb"></b><span class="vt">'+a[1]+'</span><div class="pc"><h3>'+a[1]+'</h3><p>'+a[2]+'</p><i>'+a[3]+'</i><a class="pill" href="#'+['fitness','padel','pilates','studio','academie'][i]+'">Découvrir</a></div></div>'}).join('');
+var PN=$('.pn'),ai=0,at=null,vis=false,stopped=false,rs=null;
+function op(i){ai=i;PN.forEach(function(e,k){e.classList.toggle('on',k===i)})}
+function pause(){clearInterval(at);acc.classList.remove('run')}
+function play(){pause();if(stopped||!vis)return;void acc.offsetWidth;acc.classList.add('run');at=setInterval(function(){op((ai+1)%PN.length)},5000)}
+PN.forEach(function(p,i){p.addEventListener('mouseenter',function(){op(i);pause()});p.addEventListener('click',function(){op(i);stopped=true;pause()});p.addEventListener('focus',function(){op(i);pause()})});
+acc.addEventListener('mouseleave',play);
+addEventListener('scroll',function(){if(!vis||stopped)return;pause();clearTimeout(rs);rs=setTimeout(play,1500)},{passive:true});
+new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis)play();else pause()},{threshold:.5}).observe(acc);
+/* planning */
+var TP={pilates:'reform',yoga:'med',fitness:'group'},wk=[['07:00','Pilates Reformer','55 min · Tous niveaux','pilates'],['12:30','Hot Pilates','45 min · Intermédiaire','pilates'],['17:30','Coaching fitness','60 min · Salle','fitness'],['18:30','Yoga Vinyasa','60 min · Tous niveaux','yoga']],X={Sam:[['09:00','Yoga','60 min · Tous niveaux','yoga'],['11:00','Pilates Reformer','55 min · Tous niveaux','pilates']],Dim:[['10:30','Sunday Bootcamp','60 min · Terrain padel','fitness']]},day='Lun',flt='all',rows=E('rows'),pv=E('pv');
+function show(){$('#tabs .pill').forEach(function(b){b.classList.toggle('on',b.textContent===day)});$('#chips .pill').forEach(function(b){b.classList.toggle('on',b.dataset.f===flt)});rows.innerHTML='';var l=(X[day]||wk).filter(function(c){return flt==='all'||c[3]===flt});if(!l.length)rows.innerHTML='<p class="mut">Aucun cours de cette discipline ce jour-là.</p>';l.forEach(function(c,i){var r=document.createElement('div');r.className='rw';r.style.setProperty('--i',i);r.innerHTML='<b>'+c[0]+'</b><span>'+c[1]+'<small>'+c[2]+'</small></span><a class="pill" href="https://wa.me/237671990990?text='+encodeURIComponent('Bonjour, je souhaite réserver : '+c[1]+' ('+day+' '+c[0]+')')+'">Réserver</a>';r.addEventListener('mouseenter',function(){pv.style.backgroundImage='url('+IMG[K[TP[c[3]]]]+')';pv.classList.add('on')});r.addEventListener('mouseleave',function(){pv.classList.remove('on')});r.addEventListener('mousemove',function(e){pv.style.translate=(e.clientX+30)+'px '+(e.clientY-150)+'px'});rows.appendChild(r)})}
+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].forEach(function(d){var b=document.createElement('button');b.className='pill';b.textContent=d;b.onclick=function(){day=d;show()};E('tabs').appendChild(b)});
+[['all','Tout'],['pilates','Pilates'],['yoga','Yoga'],['fitness','Fitness']].forEach(function(f){var b=document.createElement('button');b.className='pill';b.dataset.f=f[0];b.textContent=f[1];b.onclick=function(){flt=f[0];show()};E('chips').appendChild(b)});show();
+/* lieu */
+function fg(n,a,d,s){return '<figure class="it '+d+'" style="aspect-ratio:'+a+'">'+bg(n,'#4A1626',.2,'auto',1)+'<b>'+s+'</b></figure>'}
+E('gl').innerHTML='<div class="gc" data-speed=".04">'+fg('group','4/5','','Fitness')+fg('squat','4/3','d2','Fitness')+'</div><div class="gc" data-speed="-.05" style="margin-top:12vh">'+fg('yoga','3/4','d3','Yoga')+fg('padel','4/3','','Padel')+'</div><div class="gc" data-speed=".07">'+fg('kids','4/3','d2','Académie')+fg('med','4/5','d3','Studio')+'</div>';
+E('cfh').insertAdjacentHTML('afterbegin',bg('latte','#4A1626',.38,'auto'));E('cfp').innerHTML='<figure class="w1 fi">'+bg('b2','#4A1626',.1,'auto',1)+'</figure><figure class="w2 fi">'+bg('b1','#4A1626',.1,'auto',1)+'</figure>';
+/* agenda */
+var EV=[['padel','12–15 nov','Tournoi de padel','Niveaux intermédiaire et avancé. Inscription et informations par WhatsApp.'],['yoga','2–15 nov','Ryan Joseph, coach invité','Fondateur de la méthode Sáytara, nourrie de pilates, yoga et mouvement somatique.'],['kids','Saison 2026 / 2027','Académie de padel','Pour les 4 à 13 ans : maîtrise du jeu, technique, progrès et condition physique.'],['group','Dimanche · 10h30','Sunday Bootcamp','Le gym sort de ses murs : une heure d’intensité sur le terrain de padel. 15 000 FCFA par personne.']];
+E('ag').innerHTML=EV.map(function(e){return '<article><figure class="it d3">'+bg(e[0],'#4A1626',.15,'auto',1)+'</figure><small>'+e[1]+'</small><h3>'+e[2]+'</h3><p>'+e[3]+'</p><a class="pill" href="https://wa.me/237671990990">En savoir plus</a></article>'}).join('');
+/* nav + form */
+var hd=E('hd');E('mb').onclick=function(){var o=document.body.classList.toggle('mo');this.textContent=o?'Fermer':'Menu'};$('nav a').forEach(function(a){a.onclick=function(){document.body.classList.remove('mo');E('mb').textContent='Menu'}});$('.cfm li').forEach(function(l){l.style.setProperty('--k',Array.prototype.indexOf.call(l.parentNode.children,l))});
+E('fm').onsubmit=function(e){e.preventDefault();location.href='https://wa.me/237671990990?text='+encodeURIComponent('Bonjour, je suis '+E('fn').value+'. Discipline : '+E('fd').value+'. '+E('fx').value)};
+/* effets */
+var FS=$('[data-speed]'),t=0,ly=0;
+function tick(){var vh=innerHeight,vw=innerWidth,y=scrollY;galx(vh,vw);hd.classList.toggle('sc',y>40);hd.classList.toggle('hd',y>240&&y>ly&&!document.body.classList.contains('mo'));ly=y;$('.mk:not(.in),.it:not(.in):not([data-h]),.fi:not(.in)').forEach(function(e){var r=e.getBoundingClientRect();if(r.top<vh*.92&&r.bottom>0)e.classList.add('in')});
+$('.auto .pic').forEach(function(el){var r=el.parentElement.getBoundingClientRect();if(r.bottom<-200||r.top>vh+200)return;var m=r.height*.11;el.style.setProperty('--ty',Math.max(-m,Math.min(m,-(r.top+r.height/2-vh/2)*.14))+'px')});
+FS.forEach(function(el){var r=el.parentElement.getBoundingClientRect();if(r.bottom<-500||r.top>vh+500)return;el.style.translate='0 '+(-(r.top-vh/2)*el.dataset.speed)+'px'})}
+tick();addEventListener('scroll',function(){if(!t){t=1;requestAnimationFrame(function(){tick();t=0})}},{passive:true});addEventListener('resize',tick);
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.05});$('.mk,.it,.fi').forEach(function(e){io.observe(e)});
+/* pages intérieures */
+var PK=['fitness','padel','pilates','studio','academie'],WAB='https://wa.me/237671990990',home=E('home'),pg=E('pg');
+function wa(x){return WAB+'?text='+encodeURIComponent(x)}
+function sec(th,x,c){return '<section class="'+(th=='d'?'dk':'lt')+(c?' '+c:'')+'">'+x+'</section>'}
+function hh(e,x){return '<p class="ey">'+e+'</p><h2><span class="mk"><span>'+x+'</span></span></h2>'}
+function pfg(n,a,d,m){return '<figure class="it '+d+'" style="aspect-ratio:'+a+(m?';margin-top:'+m:'')+'">'+bg(n,'#4A1626',.16,'auto',1)+'</figure>'}
+var CP={
+f:function(th,a){return sec(th,'<div class="fx">'+a.map(function(x,i){return '<div class="fi" style="--i:'+i+'"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'}).join('')+'</div>','fxs')},
+s:function(th,e,t,x,n,fl){return sec(th,'<div class="sp'+(fl?' rv2':'')+'"><div>'+hh(e,t)+'<p class="mut">'+x+'</p><a class="pill" href="'+WAB+'">Réserver</a></div>'+pfg(n,'4/5','d3')+'</div>')},
+l:function(th,e,t,a){return sec(th,hh(e,t)+'<div class="ros">'+a.map(function(x,i){return '<div class="rr fi" style="--i:'+i+'"><span>0'+(i+1)+'</span><b>'+x[0]+'</b><em>'+x[1]+'</em><i>'+(x[2]||'')+'</i></div>'}).join('')+'</div>')},
+c:function(th,e,t,a){return sec(th,hh(e,t)+'<div class="cd">'+a.map(function(x,i){return '<article class="fi" style="--i:'+i+'">'+pfg(x[0],'4/3','d'+(i%3+1))+'<small>'+x[1]+'</small><h3>'+x[2]+'</h3><p>'+x[3]+'</p><a class="pill" href="'+WAB+'">Renseignements</a></article>'}).join('')+'</div>')},
+t:function(th,e,t,a){return sec(th,hh(e,t)+'<div class="st">'+a.map(function(x,i){return '<div class="fi" style="--i:'+i+'"><b>0'+(i+1)+'</b><span>'+x+'</span></div>'}).join('')+'</div>')},
+m:function(th,n,x){var h='';for(var i=0;i<n;i++)h+='<i class="fi" style="--i:'+i+'"></i>';return sec(th,'<div class="mt">'+h+'</div><p class="mtx">'+x+'</p>')},
+g:function(th,a){return sec(th,'<div class="gr">'+a.map(function(n,i){return pfg(n,['4/5','4/3','3/4'][i%3],'d'+(i+1),[0,8,3][i%3]+'vh')}).join('')+'</div>','gs')},
+h:function(th,e,t,a){return sec(th,hh(e,t)+a.map(function(x,i){return '<div class="rw wd fi" style="--i:'+i+'"><b>'+x[0]+'</b><span>'+x[1]+'<small>'+x[2]+'</small></span><a class="pill" href="'+wa('Bonjour, je souhaite réserver : '+x[1])+'">Réserver</a></div>'}).join('')+'<p class="note">Horaires d’exemple, à remplacer par le vrai planning.</p>')},
+p:function(th,e,t,a){return sec(th,hh(e,t)+a.map(function(x,i){return '<div class="pr fi" style="--i:'+i+'"><span>'+x[0]+'</span><i></i><b>'+x[1]+'</b></div>'}).join(''))},
+q:function(th,e,t,a){return sec(th,'<div class="fq"><div>'+hh(e,t)+'</div><div>'+a.map(function(x,i){return '<details class="fi" style="--i:'+i+'"'+(i?'':' open')+'><summary>'+x[0]+'</summary><p>'+x[1]+'</p></details>'}).join('')+'</div></div>')},
+u:function(th,e,t,a){return sec(th,hh(e,t)+'<div class="cfm" style="margin-top:5vh">'+a.map(function(x,i){return '<div class="fi" style="--i:'+i+'"><h4>'+x[0]+'</h4><ul>'+x[1].map(function(y){return '<li>'+y+'</li>'}).join('')+'</ul></div>'}).join('')+'</div>')}
+};
+
+CP.ex=function(th){var F=[['yoga','56svh','4/3','0','01 · Yoga'],['reform','66svh','3/4','-8svh','02 · Pilates reformer'],['padel','50svh','3/2','10svh','03 · Padel'],['med','58svh','1/1','-4svh','04 · Studio'],['group','54svh','4/3','8svh','05 · Fitness'],['kids','50svh','3/2','-6svh','06 · Académie'],['latte','62svh','4/5','2svh','07 · Café'],['b2','48svh','3/2','-8svh','08 · Brunch']];return sec(th,'<div class="exp"><span class="exg" id="exg">ORA — GALERIE — ORA</span><p class="ey exh">Exposition · faites défiler</p><div class="ext" id="ext">'+F.map(function(f){return '<figure class="exf lbk" style="height:'+f[1]+';aspect-ratio:'+f[2]+';margin-top:'+f[3]+'">'+bg(f[0],'#4A1626',.12,'',1)+'<figcaption>'+f[4]+'</figcaption></figure>'}).join('')+'</div></div>','ex')};
+CP.rl=function(th){var R=[['reform','Pilates reformer'],['padel','Padel'],['group','Fitness'],['med','Studio'],['latte','Café']];return sec(th,hh('Reels','Le club en mouvement')+'<div class="rlc"><button class="pill" id="rlp" aria-label="Précédent">←</button><button class="pill" id="rln" aria-label="Suivant">→</button></div><div class="rls">'+R.map(function(r,i){var v=VIDS[i];return '<figure class="rl fi lbk"'+(v?' data-vi="'+i+'"':'')+' style="--i:'+i+';--d:'+(7+i)+'s">'+(v?'<video src="'+v+'" autoplay muted loop playsinline></video>':bg(r[0],'#4A1626',.18,'',1))+'<figcaption>Reel · '+r[1]+'</figcaption></figure>'}).join('')+'</div><p class="note">Aperçus animés à partir des photos. Les vraies vidéos d’ORA viendront les remplacer.</p>','rlw')};
+CP.mo=function(th){var T=[['yoga','Studio','4/3'],['reform','Pilates','4/5'],['padel','Padel','3/2'],['squat','Fitness','3/2'],['med','Studio','3/4'],['latte','Café','3/2'],['kids','Padel','4/3'],['group','Fitness','4/3'],['b1','Café','1/1'],['b2','Café','3/2']];return sec(th,hh('Toutes les images','Mosaïque')+'<div class="chips" id="mchips">'+['Tout','Fitness','Padel','Pilates','Studio','Café'].map(function(c,i){return '<button class="pill'+(i?'':' on')+'" data-f="'+c+'">'+c+'</button>'}).join('')+'</div><div class="msn" id="msn">'+T.map(function(t,i){return '<figure class="it d'+(1+i%3)+' lbk msnf" data-t="'+t[1]+'" style="aspect-ratio:'+t[2]+'">'+bg(t[0],'#4A1626',.14,'auto',1)+'<b>'+t[1]+'</b></figure>'}).join('')+'</div>')};
+function mflt(b){$('#mchips .pill').forEach(function(x){x.classList.toggle('on',x===b)});var f=b.dataset.f,n=0;$('#msn .msnf').forEach(function(t){var ok=f==='Tout'||t.dataset.t===f;t.hidden=!ok;t.classList.remove('in');t.dataset.h=1;if(ok){n++;setTimeout(function(){delete t.dataset.h;t.classList.add('in')},60+n*70)}})}
+var rt=null;
+function rsl(){var r=document.querySelector('.rls');if(!r)return;
+function step(d){var t=r.querySelector('.rl'),w=t.offsetWidth+(parseFloat(getComputedStyle(r).columnGap)||0);if(d>0&&r.scrollLeft+r.clientWidth>=r.scrollWidth-6)r.scrollTo({left:0,behavior:'smooth'});else r.scrollBy({left:d*w,behavior:'smooth'})}
+E('rlp').onclick=function(){step(-1)};E('rln').onclick=function(){step(1)};
+function auto(){clearInterval(rt);rt=setInterval(function(){if(!pg.hidden)step(1)},4000)}auto();
+r.addEventListener('pointerenter',function(){clearInterval(rt)});r.addEventListener('pointerleave',auto);r.addEventListener('touchstart',function(){clearInterval(rt)},{passive:true});r.addEventListener('touchend',auto);
+var dn=false,x0=0,s0=0;r.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')return;dn=true;x0=e.clientX;s0=r.scrollLeft;r.style.scrollSnapType='none'});
+r.addEventListener('pointermove',function(e){if(dn)r.scrollLeft=s0-(e.clientX-x0)});
+function up(){if(dn){dn=false;r.style.scrollSnapType=''}}r.addEventListener('pointerup',up);r.addEventListener('pointerleave',up);r.addEventListener('pointercancel',up)}
+function galx(vh,vw){var e=E('ex');if(!e||pg.hidden)return;var p=prog(e),t=E('ext');t.style.translate=(-p*Math.max(0,t.scrollWidth-vw))+'px 0';$('#ext .exf').forEach(function(f){var b=f.getBoundingClientRect();f.querySelector('.pic').style.setProperty('--tx',(-(b.left+b.width/2-vw/2)*.14)+'px')});E('exg').style.translate=(-p*200)+'vw -50%'}
+var PG={
+fitness:{t:'Fitness',v:'l',img:'group',tint:'#8a2a45',l:'Force, rythme, communauté : une salle, 4 coachs, une seule team.',S:[
+['f','d',[['4','coachs, 4 personnalités, une seule team'],['15 000 FCFA','Sunday Bootcamp, par personne'],['75 000 FCFA','par mois, tarif jeune −21 ans']]],
+['s','l','Le fitness chez ORA','Une salle, une équipe','Une salle de sport pensée pour s’entraîner sérieusement, entouré de coachs sur le plancher. Du renforcement aux défis chronométrés, chacun avance à son rythme.','squat',0],
+['l','d','Ce que vous y trouvez','Cinq façons de s’entraîner',[['Salle équipée','Un espace dédié à la musculation et au renforcement.'],['Les coachs','4 coachs, 4 personnalités, une seule team.'],['Défi de la semaine','Un test chronométré, classement hommes et femmes, validé devant les coachs.'],['Sunday Bootcamp','Le gym sort de ses murs : une heure d’intensité sur le terrain de padel, avec Coach Olibi.'],['Coaching personnel','Des séances individuelles, dès 13 ans.']]],
+['g','d',['squat','group','yoga']],
+['h','l','Planning','Les rendez-vous fitness',[['Lun – Ven','Coaching fitness','17:30 · Salle'],['Dimanche','Sunday Bootcamp','10:30 · Terrain de padel']]],
+['p','d','Tarifs','Les prix connus',[['Sunday Bootcamp, par personne','15 000 FCFA'],['Tarif jeune −21 ans, par mois','75 000 FCFA'],['Tarif jeune −21 ans, 6 mois','400 000 FCFA'],['Coaching personnel 13–21 ans, la séance','15 000 FCFA'],['Pack de 10 séances, 13–21 ans','130 000 FCFA'],['Abonnement adulte','Prix à confirmer']]],
+['q','l','Questions','Fitness',[['Comment réserver le Sunday Bootcamp ?','Par WhatsApp ou par téléphone au +237 6 97 00 90 75.'],['Y a-t-il un tarif pour les jeunes ?','Oui : 75 000 FCFA par mois pour les moins de 21 ans, ou 400 000 FCFA pour 6 mois.'],['En quoi consiste le défi de la semaine ?','Un test chronométré avec des charges imposées, noté sur le tableau officiel et validé devant les coachs.']]]]},
+padel:{t:'Padel',v:'g',img:'padel',tint:'#1E4FC2',l:'Des terrains, des tournois, un esprit club.',S:[
+['s','d','Le padel chez ORA','Jouer, progresser, se retrouver','Des terrains de padel, des tournois ouverts à plusieurs niveaux, des coachs invités et une académie pour les plus jeunes. Le terrain accueille aussi le Sunday Bootcamp.','padel',1],
+['f','l',[['12–15 nov','Tournoi, niveaux intermédiaire et avancé'],['80 000 FCFA','par équipe, édition de juin'],['4 à 13 ans','Académie, saison 2026 / 2027']]],
+['l','d','À l’affiche','Tournois et coachs invités',[['Tournoi de padel','Du 12 au 15 novembre, niveaux intermédiaire et avancé.','Novembre'],['Fadel Ngom','Coach invité : 7 ans de coaching, top 15, équipe nationale, coach au Dakar Padel Club.','Sept – oct'],['Clean Girls Padel','Retraite organisée avec Dr Lyndouce, dermatologue : Sweat, Glow & Hydrate.','2e édition'],['Édition de juin','20 équipes, matchs en 2 sets gagnants, 400 000 FCFA pour la 1re place.','Juin']]],
+['g','d',['kids','padel','group']],
+['p','l','Tarifs','Inscriptions',[['Tournoi, par équipe (édition de juin)','80 000 FCFA'],['Sunday Bootcamp, par personne','15 000 FCFA'],['Location de terrain','Prix à confirmer'],['Académie de padel, 4–13 ans','Prix à confirmer']]],
+['q','d','Questions','Padel',[['Comment s’inscrire à un tournoi ?','Par WhatsApp au +237 6 71 99 09 90. Les créneaux des coachs invités partent vite.'],['Y a-t-il des cours pour les enfants ?','Oui, l’académie de padel accueille les 4 à 13 ans. Voir la page Académie.']]]]},
+pilates:{t:'Pilates',v:'l',img:'reform',tint:'#8A4A5E',l:'Sentez. Révélez. Transformez.',S:[
+['s','l','Le pilates chez ORA','Un studio, un reformer','Un studio de pilates reformer où chaque cours est animé par des professionnels. Du reformer au Hot Pilates, avec parfois une playlist choisie pour se retrouver autrement.','reform',1],
+['t','d','Votre première séance','À prévoir',['Chaussettes antidérapantes','Bouteille d’eau','Serviette','Tenue confortable','Élastique à cheveux','Un esprit positif']],
+['l','l','Les cours','Quatre façons de pratiquer',[['Pilates Reformer','Le cours signature, sur reformer.'],['Hot Pilates','Une version plus intense, pour transpirer autrement.'],['Pilates & sons choisis','Séances sociales avec Leen Social House : pilates et playlist.'],['Offres de saison','Par exemple 4 séances pour le prix de 3 pendant l’été.']]],
+['g','d',['reform','yoga','med']],
+['h','l','Planning','Les rendez-vous pilates',[['Lun – Ven','Pilates Reformer','07:00 · Tous niveaux'],['Lun – Ven','Hot Pilates','12:30 · Intermédiaire'],['Samedi','Pilates Reformer','11:00 · Tous niveaux']]],
+['q','d','Questions','Pilates',[['Que dois-je apporter ?','Chaussettes antidérapantes, bouteille d’eau, serviette, tenue confortable et élastique à cheveux.'],['Comment réserver ?','Par WhatsApp au +237 6 71 99 09 90. Les places sont limitées.']]]]},
+studio:{t:'Studio',v:'c',img:'med',tint:'#4a2a38',l:'Un cocon réservé aux femmes : salle fermée, lumière douce.',S:[
+['m','d',8,'Huit places par cours. Rien que pour vous.'],
+['s','l','Le Studio','Respirer, ressentir, se recentrer','Salle fermée, lumière douce, huit places par cours. Des cours animés par des professionnels, dans un espace réservé aux femmes.','med',0],
+['l','d','Rendez-vous','Dans le Studio',[['Yoga','Des cours de yoga et de mouvement.'],['Booty Sculpt After Dark','Un cours nocturne, lumières baissées : 10 places, 8 000 FCFA la place.','Halloween'],['Atelier yoga avec Yoga To Go','3 heures de pratique, puis un moment de partage autour d’une infusion et d’une collation saine. 25 000 FCFA.'],['Méthode Sáytara','Avec Ryan Joseph, coach invité du 2 au 15 novembre : pilates, yoga et mouvement somatique.']]],
+['g','l',['med','yoga','reform']],
+['q','d','Questions','Studio',[['Le Studio est-il mixte ?','Non, c’est un espace réservé aux femmes.'],['Combien de places par cours ?','Huit places par cours.'],['Comment réserver ?','Par WhatsApp au +237 6 71 99 09 90.']]]]},
+academie:{t:'Académie',v:'l',img:'kids',tint:'#8A4A5E',wa:'https://wa.me/237697009075',l:'Padel, danse et vacances actives pour les enfants de 2 à 13 ans.',S:[
+['c','l','Trois programmes','Pour chaque âge',[['kids','4 à 13 ans','Académie de padel','Saison 2026 / 2027, plusieurs catégories : maîtrise du jeu, technique, progrès et condition physique.'],['group','2 à 11 ans','Dance Academy','Des cours adaptés à chaque âge.'],['padel','4 à 9 ans','Vacances actives','Gymnastique, padel ou danse, goûter et snack offerts. 40 000 FCFA la semaine.']]],
+['l','d','Académie de padel','Au programme',[['Maîtrise du jeu','','Programme'],['Perfectionnement de la technique','','Programme'],['Partage et progrès','','Programme'],['Amélioration de la condition physique','','Programme']]],
+['s','l','Vacances actives','Deux heures d’activités par jour','Pour les 4 à 9 ans : gymnastique avec mini-parcours d’obstacles et d’équilibre, puis padel ou danse, ou un atelier créatif. Goûter et snack offerts. Les enfants repartent avec leur diplôme.','padel',1],
+['p','l','Tarifs','Académie',[['Vacances actives, la semaine','40 000 FCFA'],['Atelier supplémentaire, par activité','5 000 FCFA'],['Académie de padel et Dance Academy','Prix à confirmer']]],
+['q','d','Questions','Parents',[['Comment inscrire mon enfant ?','Par WhatsApp ou par téléphone au +237 6 97 00 90 75.'],['À partir de quel âge ?','Dès 2 ans pour la danse et dès 4 ans pour le padel.']]]]},
+cafe:{t:'Café',v:'l',img:'latte',tint:'#4A1626',l:'Mieux manger pour mieux bouger.',S:[
+['s','l','ORA Café','Gym & coffee after','Un café healthy au cœur du club, pour le brunch, la pause après l’entraînement ou un moment entre amis.','b2',0],
+['u','l','La carte','Brunch et healthy snacks',[['Verrines',['Yaourt grec aux fruits rouges','Yaourt grec aux dattes','Yaourt grec banane avocat','Oatmeal vanille']],['Salades & bowls',['Salade de feta et crackers','Salade de crevettes','Power bowl']],['Bouchées',['Tartine avocat-œufs','Bouchées de poulet','Brochettes de fruits','Banana bread']],['Boissons',['Cafés et lattes','Frappés','Boissons de saison']]]],
+['g','d',['b2','b1','latte']],
+['q','l','Questions','Café',[['Où se trouve le café ?','Au sein du club ORA, à Bonapriso, Hydrocarbures, à Douala.'],['Comment réserver une table ?','Par WhatsApp au +237 6 71 99 09 90.']]]]}};
+PG.galerie={t:'Galerie',v:'g',img:'yoga',tint:'#4A1626',nc:1,l:'Le club en images et en mouvement.',S:[['ex','d'],['rl','d'],['mo','l']]};
+function pghero(k){var p=PG[k];return '<section class="ph dk v-'+p.v+'">'+bg(p.img,p.tint,.42,'auto')+(p.v=='g'?'<span class="gh">'+p.t+'</span>':'')+'<div class="pht"><a class="bkl" href="#disciplines">← Disciplines</a><p class="ey">ORA · '+p.t+'</p><h1 class="mk"><span>'+p.t+'</span></h1><p class="sub">'+p.l+'</p>'+(p.nc?'':'<div class="cta"><a class="pill big" href="'+WAB+'">Réserver</a><a class="pill" href="#planning">Voir le planning</a></div>')+'</div></section>'}
+function pgnx(k){return '<section class="nx dk">'+bg(PG[k].img,PG[k].tint,.5,'auto')+'<div class="nxc"><h2><span class="mk"><span>Réservez votre place</span></span></h2><a class="pill big" href="'+WAB+'">Réserver sur WhatsApp</a><div class="nxl">'+Object.keys(PG).filter(function(x){return x!=k}).map(function(x){return '<a class="pill" href="#'+x+'">'+PG[x].t+'</a>'}).join('')+'</div></div></section>'}
+function render(k){var p=PG[k];WAB=p.wa||'https://wa.me/237671990990';pg.innerHTML=pghero(k)+p.S.map(function(s){return CP[s[0]].apply(null,s.slice(1))}).join('')+pgnx(k);$('#mchips .pill').forEach(function(b){b.onclick=function(){mflt(b)}});if(E('rlp'))rsl();$('#pg .cfm li').forEach(function(l){l.style.setProperty('--k',Array.prototype.indexOf.call(l.parentNode.children,l))})}
+var VW={planning:{t:'Planning',l:'Choisissez un jour et une discipline, réservez par WhatsApp.',img:'reform',tint:'#8A4A5E',ids:['planning']},philosophie:{t:'L’esprit ORA',l:'Plus qu’un lieu pour bouger. Un lieu où l’on se sent bien.',img:'med',tint:'#4a2a38',ids:['about']},coachs:{t:'Coachs',l:'Une équipe, des personnalités.',img:'group',tint:'#8a2a45',ids:['coachs']},evenements:{t:'Événements',l:'Tournois, coachs invités, ateliers : la vie du club.',img:'padel',tint:'#1E4FC2',ids:['agenda']},rejoindre:{t:'Rejoindre',l:'Formules, tarifs et questions fréquentes.',img:'squat',tint:'#4A1626',ids:['tarifs','faq']},contact:{t:'Contact',l:'Bonapriso, Hydrocarbures, Douala.',img:'reform',tint:'#0d0709',ids:['contact']}},cur='';
+function setView(k){[].forEach.call(home.children,function(c){c.hidden=k?!(c.id==='vh'||VW[k].ids.indexOf(c.id)>-1):c.id==='vh'});if(k){var v=VW[k];E('vh').innerHTML=bg(v.img,v.tint,.42,'auto')+'<div class="pht"><a class="bkl" href="#top">← Accueil</a><p class="ey">ORA</p><h1 class="mk"><span>'+v.t+'</span></h1><p class="sub">'+v.l+'</p></div>'}}
+function route(x){var h=x||location.hash.slice(1),k=(PG[h]||VW[h])?h:'';document.body.classList.remove('mo');E('mb').textContent='Menu';
+if(k!==cur){cur=k;if(PG[k]){render(k);home.hidden=true;pg.hidden=false}else{pg.hidden=true;home.hidden=false;setView(k)}document.title=k?'ORA · '+(PG[k]||VW[k]).t:'ORA Wellness – Prototype';if(k)scrollTo({top:0,behavior:'instant'})}
+if(!k){var el=h&&E(h);if(el)el.scrollIntoView();else if(!h)scrollTo({top:0,behavior:'instant'})}tick()}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var h=a.getAttribute('href').slice(1);if(PG[h]||VW[h]){e.preventDefault();try{location.hash=h}catch(x){}route(h)}});
+addEventListener('hashchange',function(){route()});route();
+var LG=[],li=0,lb=E('lb');
+function lbs(n){li=(n+LG.length)%LG.length;var f=LG[li],b=E('lbi');if(f.dataset.vi!=null){b.style.backgroundImage='none';b.innerHTML='<video src="'+VIDS[f.dataset.vi]+'" controls autoplay loop playsinline style="width:100%;height:100%;object-fit:contain"></video>'}else{b.innerHTML='';b.style.backgroundImage=f.querySelector('.pic').style.backgroundImage}}
+$('#lieu .it').forEach(function(f){f.classList.add('lbk')});
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('.lbk');if(!f||e.target.closest('a'))return;var r=f.closest('#pg')||f.closest('#lieu');LG=[].filter.call(r.querySelectorAll('.lbk'),function(x){return !x.hidden&&x.offsetParent!==null});li=LG.indexOf(f);if(li<0)return;lbs(li);lb.showModal()});
+E('lbp').onclick=function(){lbs(li-1)};E('lbn').onclick=function(){lbs(li+1)};E('lbc').onclick=function(){lb.close()};
+})();
+</script>
+</body>
+</html>
