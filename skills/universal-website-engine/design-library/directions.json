@@ -1,0 +1,1342 @@
+[
+ {
+  "id": "swiss-institutional",
+  "name": "Swiss / Institutional",
+  "families": [
+   "institutional",
+   "education",
+   "corporate",
+   "civic-portal",
+   "media",
+   "real-estate",
+   "fintech"
+  ],
+  "mood": [
+   "rigorous",
+   "clear",
+   "trustworthy",
+   "structured"
+  ],
+  "palette": {
+   "bg": "#F2F1ED",
+   "surface": "#FFFFFF",
+   "text": "#0F0F0F",
+   "muted": "#6A6A64",
+   "accent": "#E4002B",
+   "accent2": "#0F0F0F"
+  },
+  "type": {
+   "display": "Archivo",
+   "body": "Archivo",
+   "mono": "IBM Plex Mono",
+   "class": "grotesk",
+   "display_weight": 700,
+   "tracking": "-0.03em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "1px solid #0F0F0F",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "12-column strict grid, flush-left text, visible hairlines",
+   "density": "medium",
+   "whitespace": "structured"
+  },
+  "hero": [
+   "typographic index with oversized numerals and a hairline grid",
+   "asymmetric split: statement left, facts table right"
+  ],
+  "nav": [
+   "utility bar plus text primary nav",
+   "left wordmark with inline section index"
+  ],
+  "imagery": "documentary photography, grayscale or one-colour duotone, hard rectangular crops, numbered captions",
+  "motion": {
+   "level": "low",
+   "signature": "hairline draws, number counters, no parallax"
+  },
+  "avoid": [
+   "gradients",
+   "rounded cards",
+   "glass effects",
+   "smiling stock teams"
+  ],
+  "best_for": "ministries, universities, foundations, standards bodies, serious corporates",
+  "not_for": "fashion, entertainment, anything meant to feel playful",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "civic-accessible",
+  "name": "Civic / Accessible-first",
+  "families": [
+   "civic-portal",
+   "institutional",
+   "healthcare",
+   "education"
+  ],
+  "mood": [
+   "plain",
+   "reliable",
+   "inclusive",
+   "calm"
+  ],
+  "palette": {
+   "bg": "#FFFFFF",
+   "surface": "#F3F2F1",
+   "text": "#0B0C0C",
+   "muted": "#505A5F",
+   "accent": "#1D70B8",
+   "accent2": "#00703C"
+  },
+  "type": {
+   "display": "Public Sans",
+   "body": "Public Sans",
+   "mono": null,
+   "class": "humanist",
+   "display_weight": 700,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 2,
+   "border": "2px solid #0B0C0C",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "single readable column plus task cards, 44px touch targets",
+   "density": "comfortable",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "task-first: search box and top-task list",
+   "service finder with categories and status notices"
+  ],
+  "nav": [
+   "skip link, utility links, simple labelled menu",
+   "breadcrumbs on every inner page"
+  ],
+  "imagery": "minimal and functional; real photos only where they inform; no decorative imagery",
+  "motion": {
+   "level": "none",
+   "signature": "focus states and clear transitions only"
+  },
+  "avoid": [
+   "parallax",
+   "autoplay media",
+   "low contrast",
+   "icon-only controls",
+   "jargon"
+  ],
+  "best_for": "government portals, public services, health information, forms-heavy sites",
+  "not_for": "luxury or entertainment brands",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "editorial-luxury",
+  "name": "Editorial / Luxury",
+  "families": [
+   "hospitality-local",
+   "ecommerce-brand",
+   "portfolio",
+   "real-estate",
+   "media",
+   "event"
+  ],
+  "mood": [
+   "refined",
+   "quiet",
+   "aspirational",
+   "tactile"
+  ],
+  "palette": {
+   "bg": "#F7F3EE",
+   "surface": "#FFFFFF",
+   "text": "#1B1714",
+   "muted": "#7B6F66",
+   "accent": "#8C6B3F",
+   "accent2": "#1B1714"
+  },
+  "type": {
+   "display": "Cormorant Garamond",
+   "body": "Inter",
+   "mono": null,
+   "class": "serif",
+   "display_weight": 500,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "1px solid rgba(27,23,20,.18)",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "asymmetric columns, large margins, captions in a side rail",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "full-bleed image with small caption and oversized serif",
+   "asymmetric collage with caption rail"
+  ],
+  "nav": [
+   "centered logo, two side links, burger for the rest",
+   "transparent bar that solidifies on scroll"
+  ],
+  "imagery": "large warm photography with grain, editorial crops, one hero image per section",
+  "motion": {
+   "level": "medium",
+   "signature": "slow fades, mask reveals, subtle zoom"
+  },
+  "avoid": [
+   "saturated colours",
+   "badges and stickers",
+   "dense grids"
+  ],
+  "best_for": "hotels, fashion houses, architects, premium real estate, magazines",
+  "not_for": "utilitarian tools, price-led retail",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "dark-immersive",
+  "name": "Dark / Immersive",
+  "families": [
+   "hospitality-local",
+   "portfolio",
+   "event",
+   "ecommerce-brand",
+   "real-estate"
+  ],
+  "mood": [
+   "cinematic",
+   "premium",
+   "energetic"
+  ],
+  "palette": {
+   "bg": "#0D0709",
+   "surface": "#1A0E13",
+   "text": "#F6F1EC",
+   "muted": "#A89DA0",
+   "accent": "#D6F03A",
+   "accent2": "#8A4A5E"
+  },
+  "type": {
+   "display": "Cormorant Garamond",
+   "body": "Inter",
+   "mono": null,
+   "class": "serif",
+   "display_weight": 400,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 2,
+   "border": "1px solid rgba(246,241,236,.18)",
+   "shadow": "0 30px 80px rgba(0,0,0,.5)"
+  },
+  "layout": {
+   "grid": "full-bleed sections, sticky scenes, facts bars",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "full-bleed photo or video with facts bar",
+   "pinned horizontal exhibition"
+  ],
+  "nav": [
+   "transparent floating bar with mega menu",
+   "full-screen overlay menu"
+  ],
+  "imagery": "full-bleed photography under 20-45% brand tint, grain overlay",
+  "motion": {
+   "level": "high",
+   "signature": "Ken Burns, curtain wipes, scroll-filled text, sliders"
+  },
+  "avoid": [
+   "flat colour panels",
+   "stock icons",
+   "long text blocks"
+  ],
+  "best_for": "clubs, venues, festivals, nightlife, premium wellness",
+  "not_for": "institutions, finance, anything requiring neutrality",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "corporate-trust",
+  "name": "Corporate / Trust",
+  "families": [
+   "fintech",
+   "corporate",
+   "institutional",
+   "healthcare",
+   "saas",
+   "marketplace",
+   "dashboard",
+   "civic-portal",
+   "real-estate"
+  ],
+  "mood": [
+   "secure",
+   "competent",
+   "calm",
+   "transparent"
+  ],
+  "palette": {
+   "bg": "#F7F9FC",
+   "surface": "#FFFFFF",
+   "text": "#0B1F3A",
+   "muted": "#5B6B82",
+   "accent": "#0A8F8C",
+   "accent2": "#0A2540"
+  },
+  "type": {
+   "display": "Source Sans 3",
+   "body": "Source Sans 3",
+   "mono": "JetBrains Mono",
+   "class": "humanist",
+   "display_weight": 600,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 8,
+   "border": "1px solid #D9E1EC",
+   "shadow": "0 1px 2px rgba(10,37,64,.06)"
+  },
+  "layout": {
+   "grid": "12-column, modular cards, comparison tables",
+   "density": "comfortable",
+   "whitespace": "structured"
+  },
+  "hero": [
+   "split: promise left, benefit or quote card right",
+   "calculator-first hero (quote, loan, savings)"
+  ],
+  "nav": [
+   "top bar with login and CTA plus product mega menu",
+   "sticky secondary nav on product pages"
+  ],
+  "imagery": "real people at work, restrained illustration for abstract concepts, security and regulation badges",
+  "motion": {
+   "level": "low",
+   "signature": "number counters, calm tab transitions"
+  },
+  "avoid": [
+   "neon",
+   "stickers",
+   "dark mode by default",
+   "jokes in the copy"
+  ],
+  "best_for": "banks, insurers, payment providers, consultancies, B2B services",
+  "not_for": "youth brands, entertainment",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "dark-tech",
+  "name": "Dark / Developer Tech",
+  "families": [
+   "saas",
+   "fintech",
+   "dashboard",
+   "portfolio"
+  ],
+  "mood": [
+   "precise",
+   "technical",
+   "fast",
+   "modern"
+  ],
+  "palette": {
+   "bg": "#07090D",
+   "surface": "#0F131A",
+   "text": "#E8ECF2",
+   "muted": "#8B95A5",
+   "accent": "#7C5CFF",
+   "accent2": "#22D3EE"
+  },
+  "type": {
+   "display": "Space Grotesk",
+   "body": "Inter",
+   "mono": "JetBrains Mono",
+   "class": "geometric",
+   "display_weight": 600,
+   "tracking": "-0.03em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 10,
+   "border": "1px solid #1D2430",
+   "shadow": "0 0 0 1px rgba(124,92,255,.25), 0 20px 60px rgba(124,92,255,.15)"
+  },
+  "layout": {
+   "grid": "bento grid, 12 columns, code and UI frames",
+   "density": "medium",
+   "whitespace": "structured"
+  },
+  "hero": [
+   "centered headline over a glowing product UI frame",
+   "terminal or code snippet hero with live output"
+  ],
+  "nav": [
+   "slim sticky bar with command-palette hint",
+   "docs-style sidebar for inner pages"
+  ],
+  "imagery": "UI screenshots, mesh gradients, grid lines, code blocks; no stock people",
+  "motion": {
+   "level": "medium",
+   "signature": "gradient borders, spotlight on hover, typed text"
+  },
+  "avoid": [
+   "serif type",
+   "warm palettes",
+   "photography-heavy layouts"
+  ],
+  "best_for": "developer tools, APIs, infrastructure, AI products",
+  "not_for": "care, craft, hospitality",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "light-product",
+  "name": "Light / Product SaaS",
+  "families": [
+   "saas",
+   "fintech",
+   "community",
+   "corporate",
+   "marketplace",
+   "dashboard"
+  ],
+  "mood": [
+   "friendly",
+   "clear",
+   "modern",
+   "productive"
+  ],
+  "palette": {
+   "bg": "#FFFFFF",
+   "surface": "#F6F7FB",
+   "text": "#101828",
+   "muted": "#667085",
+   "accent": "#4F46E5",
+   "accent2": "#F97316"
+  },
+  "type": {
+   "display": "Plus Jakarta Sans",
+   "body": "Inter",
+   "mono": null,
+   "class": "geometric",
+   "display_weight": 700,
+   "tracking": "-0.02em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 14,
+   "border": "none",
+   "shadow": "0 1px 2px rgba(16,24,40,.06), 0 12px 32px rgba(16,24,40,.08)"
+  },
+  "layout": {
+   "grid": "bento tiles, alternating splits, pricing grid",
+   "density": "comfortable",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "split with stacked product UI cards",
+   "bento hero: headline plus three feature tiles"
+  ],
+  "nav": [
+   "floating pill nav",
+   "simple bar with product dropdown"
+  ],
+  "imagery": "product UI mock-ups, soft pastel illustrations, customer logos",
+  "motion": {
+   "level": "medium",
+   "signature": "tabbed feature previews, hover lift, animated charts"
+  },
+  "avoid": [
+   "heavy dark themes",
+   "serif display",
+   "dense text"
+  ],
+  "best_for": "horizontal SaaS, productivity apps, community tools",
+  "not_for": "luxury, institutions",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "playful-commerce",
+  "name": "Playful / Mass Commerce",
+  "families": [
+   "marketplace",
+   "ecommerce-brand",
+   "event"
+  ],
+  "mood": [
+   "lively",
+   "affordable",
+   "fast",
+   "energetic"
+  ],
+  "palette": {
+   "bg": "#FFF8EE",
+   "surface": "#FFFFFF",
+   "text": "#1A1A1A",
+   "muted": "#6B6B6B",
+   "accent": "#FF4D2E",
+   "accent2": "#2B59FF"
+  },
+  "type": {
+   "display": "Fredoka",
+   "body": "Nunito Sans",
+   "mono": null,
+   "class": "rounded",
+   "display_weight": 600,
+   "tracking": "0",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 20,
+   "border": "2px solid #1A1A1A",
+   "shadow": "0 6px 0 rgba(26,26,26,.9)"
+  },
+  "layout": {
+   "grid": "dense product grids, category chips, deal strips",
+   "density": "dense",
+   "whitespace": "tight"
+  },
+  "hero": [
+   "campaign banner carousel with category chips and deal strip",
+   "search-first hero with trending tags"
+  ],
+  "nav": [
+   "search-first header, category mega menu, persistent cart",
+   "bottom tab bar on mobile"
+  ],
+  "imagery": "cut-out products on colour blocks, stickers, price bursts",
+  "motion": {
+   "level": "medium",
+   "signature": "bouncy hover, badge pop, cart fly-in"
+  },
+  "avoid": [
+   "muted luxury tones",
+   "thin light type",
+   "large empty areas"
+  ],
+  "best_for": "marketplaces, discount retail, food delivery, kids brands",
+  "not_for": "luxury, institutions, finance",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "boutique-minimal",
+  "name": "Boutique / Minimal Commerce",
+  "families": [
+   "ecommerce-brand",
+   "portfolio",
+   "real-estate",
+   "marketplace"
+  ],
+  "mood": [
+   "restrained",
+   "fashionable",
+   "clean"
+  ],
+  "palette": {
+   "bg": "#FFFFFF",
+   "surface": "#F5F5F3",
+   "text": "#111111",
+   "muted": "#8A8A85",
+   "accent": "#111111",
+   "accent2": "#B8A58C"
+  },
+  "type": {
+   "display": "Jost",
+   "body": "Jost",
+   "mono": null,
+   "class": "geometric",
+   "display_weight": 300,
+   "tracking": "0.18em",
+   "case": "upper"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "1px solid #E5E5E0",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "asymmetric product grid, large imagery, thin rules",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "campaign image split with a product rail",
+   "full-height image with minimal text bottom-left"
+  ],
+  "nav": [
+   "centered logo, left categories, right cart, hairline bar",
+   "slide-in category drawer"
+  ],
+  "imagery": "large product and lookbook photography, second image on hover, no decoration",
+  "motion": {
+   "level": "low",
+   "signature": "image hover swap, quick view, soft fades"
+  },
+  "avoid": [
+   "badges",
+   "coloured blocks",
+   "stickers",
+   "rounded buttons"
+  ],
+  "best_for": "fashion, jewellery, design objects, premium single-brand shops",
+  "not_for": "mass retail, tech gadgets",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "organic-natural",
+  "name": "Organic / Natural",
+  "families": [
+   "hospitality-local",
+   "community",
+   "ecommerce-brand",
+   "healthcare",
+   "marketplace",
+   "real-estate"
+  ],
+  "mood": [
+   "warm",
+   "gentle",
+   "honest",
+   "earthy"
+  ],
+  "palette": {
+   "bg": "#F3EEE3",
+   "surface": "#FBF8F1",
+   "text": "#2B2A22",
+   "muted": "#6F6B5B",
+   "accent": "#4C6B3A",
+   "accent2": "#C8663F"
+  },
+  "type": {
+   "display": "Fraunces",
+   "body": "Nunito Sans",
+   "mono": null,
+   "class": "serif",
+   "display_weight": 500,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 24,
+   "border": "1px solid rgba(43,42,34,.15)",
+   "shadow": "0 10px 30px rgba(43,42,34,.08)"
+  },
+  "layout": {
+   "grid": "overlapping blocks, soft organic dividers, paper texture",
+   "density": "comfortable",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "overlapping image and paper-texture card",
+   "story scroll with hand-drawn separators"
+  ],
+  "nav": [
+   "rounded bar with small mark",
+   "earthy burger overlay"
+  ],
+  "imagery": "natural light, textures, botanical illustration, hands and materials",
+  "motion": {
+   "level": "low",
+   "signature": "gentle float, leaf parallax, soft fades"
+  },
+  "avoid": [
+   "cold neon",
+   "hard shadows",
+   "tech jargon"
+  ],
+  "best_for": "organic products, farms, eco lodges, herbal care, slow food",
+  "not_for": "finance, tech",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "neo-brutalist",
+  "name": "Neo-brutalist",
+  "families": [
+   "portfolio",
+   "ecommerce-brand",
+   "community",
+   "event",
+   "saas",
+   "marketplace",
+   "dashboard"
+  ],
+  "mood": [
+   "bold",
+   "raw",
+   "irreverent",
+   "youthful"
+  ],
+  "palette": {
+   "bg": "#FFF4D6",
+   "surface": "#FFFFFF",
+   "text": "#000000",
+   "muted": "#333333",
+   "accent": "#FF5A36",
+   "accent2": "#6C63FF"
+  },
+  "type": {
+   "display": "Archivo Black",
+   "body": "Space Mono",
+   "mono": "Space Mono",
+   "class": "display",
+   "display_weight": 400,
+   "tracking": "-0.02em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "3px solid #000",
+   "shadow": "6px 6px 0 #000"
+  },
+  "layout": {
+   "grid": "boxed modules, deliberate misalignment, thick rules",
+   "density": "medium",
+   "whitespace": "tight"
+  },
+  "hero": [
+   "giant headline in a bordered box with sticker and marquee",
+   "collage of boxed blocks with offset shadows"
+  ],
+  "nav": [
+   "boxed button nav",
+   "sticky corner menu"
+  ],
+  "imagery": "halftone, cut-outs, scans, flat colour fills",
+  "motion": {
+   "level": "medium",
+   "signature": "hard-shadow press on hover, marquee, jittery reveals"
+  },
+  "avoid": [
+   "soft shadows",
+   "gradients",
+   "glass",
+   "thin light type"
+  ],
+  "best_for": "creative studios, indie brands, youth culture, events, quirky SaaS",
+  "not_for": "banks, healthcare, formal institutions",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "data-dense",
+  "name": "Data-dense / Operational",
+  "families": [
+   "dashboard",
+   "saas",
+   "fintech",
+   "corporate"
+  ],
+  "mood": [
+   "efficient",
+   "dense",
+   "neutral",
+   "reliable"
+  ],
+  "palette": {
+   "bg": "#F6F7F9",
+   "surface": "#FFFFFF",
+   "text": "#1F2933",
+   "muted": "#667085",
+   "accent": "#2563EB",
+   "accent2": "#16A34A"
+  },
+  "type": {
+   "display": "Inter",
+   "body": "Inter",
+   "mono": "JetBrains Mono",
+   "class": "grotesk",
+   "display_weight": 600,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 6,
+   "border": "1px solid #E4E7EC",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "app shell: collapsible sidebar, top bar, KPI row, tables with sticky headers",
+   "density": "compact",
+   "whitespace": "tight"
+  },
+  "hero": [
+   "application shell, no marketing hero",
+   "overview with KPI strip and recent activity"
+  ],
+  "nav": [
+   "collapsible sidebar with command palette",
+   "tabs inside a detail pane"
+  ],
+  "imagery": "no decorative imagery; charts, avatars, status chips",
+  "motion": {
+   "level": "minimal",
+   "signature": "instant feedback, skeleton loaders"
+  },
+  "avoid": [
+   "hero banners",
+   "parallax",
+   "decorative gradients",
+   "oversized type"
+  ],
+  "best_for": "dashboards, ERPs, CRMs, admin panels, internal tools",
+  "not_for": "marketing sites",
+  "surface": "app",
+  "heavy": false
+ },
+ {
+  "id": "academic-heritage",
+  "name": "Academic / Heritage",
+  "families": [
+   "education",
+   "institutional",
+   "media",
+   "corporate",
+   "civic-portal",
+   "healthcare"
+  ],
+  "mood": [
+   "scholarly",
+   "established",
+   "warm",
+   "serious"
+  ],
+  "palette": {
+   "bg": "#FBF9F4",
+   "surface": "#FFFFFF",
+   "text": "#1A1A1A",
+   "muted": "#5F5B55",
+   "accent": "#7A1F2B",
+   "accent2": "#1F3A5F"
+  },
+  "type": {
+   "display": "Newsreader",
+   "body": "Source Serif 4",
+   "mono": null,
+   "class": "serif",
+   "display_weight": 600,
+   "tracking": "-0.01em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "1px solid rgba(26,26,26,.25)",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "masthead plus columns, rule lines, news and events rail",
+   "density": "comfortable",
+   "whitespace": "structured"
+  },
+  "hero": [
+   "masthead with news and events rail",
+   "large quote beside a programme index"
+  ],
+  "nav": [
+   "two-tier: audience links above, main menu below",
+   "mega menu of departments"
+  ],
+  "imagery": "campus architecture, archival material, portraits with captions",
+  "motion": {
+   "level": "low",
+   "signature": "fades, underline draws"
+  },
+  "avoid": [
+   "neon",
+   "glassmorphism",
+   "rounded pill buttons"
+  ],
+  "best_for": "universities, libraries, museums, law firms, think tanks",
+  "not_for": "startups, youth brands",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "warm-community",
+  "name": "Warm / Community",
+  "families": [
+   "community",
+   "institutional",
+   "education",
+   "healthcare",
+   "civic-portal",
+   "event"
+  ],
+  "mood": [
+   "human",
+   "hopeful",
+   "approachable",
+   "energetic"
+  ],
+  "palette": {
+   "bg": "#FFF9F0",
+   "surface": "#FFFFFF",
+   "text": "#2D1F14",
+   "muted": "#7A6A5C",
+   "accent": "#E4572E",
+   "accent2": "#1B7F79"
+  },
+  "type": {
+   "display": "Bricolage Grotesque",
+   "body": "Figtree",
+   "mono": null,
+   "class": "grotesk",
+   "display_weight": 700,
+   "tracking": "-0.02em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 16,
+   "border": "none",
+   "shadow": "0 8px 24px rgba(45,31,20,.08)"
+  },
+  "layout": {
+   "grid": "story blocks, impact numbers, persistent donate or join action",
+   "density": "comfortable",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "candid human photo with inline donate or join card",
+   "story strip with impact numbers"
+  ],
+  "nav": [
+   "simple nav with a persistent primary action button",
+   "footer with transparency links"
+  ],
+  "imagery": "candid human photography, hand-drawn underline accents, real names and places",
+  "motion": {
+   "level": "low",
+   "signature": "number counters, gentle reveals"
+  },
+  "avoid": [
+   "corporate stock",
+   "cold palettes",
+   "dense jargon"
+  ],
+  "best_for": "nonprofits, churches, schools, local associations, crowdfunding",
+  "not_for": "luxury, enterprise tech",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "experimental-studio",
+  "name": "Experimental / Studio",
+  "families": [
+   "portfolio",
+   "event",
+   "media"
+  ],
+  "mood": [
+   "bold",
+   "expressive",
+   "curated",
+   "unexpected"
+  ],
+  "palette": {
+   "bg": "#EDEDED",
+   "surface": "#FFFFFF",
+   "text": "#0A0A0A",
+   "muted": "#555555",
+   "accent": "#FF3B00",
+   "accent2": "#0A0A0A"
+  },
+  "type": {
+   "display": "Syne",
+   "body": "Space Grotesk",
+   "mono": null,
+   "class": "display",
+   "display_weight": 800,
+   "tracking": "-0.04em",
+   "case": "upper"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "1px solid #0A0A0A",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "oversized type cropped by the viewport, irregular grid, fixed corner labels",
+   "density": "variable",
+   "whitespace": "variable"
+  },
+  "hero": [
+   "oversized type cropped by the viewport with a cursor-reactive element",
+   "fullscreen project index with hover images"
+  ],
+  "nav": [
+   "fixed corner links, no conventional bar",
+   "index overlay"
+  ],
+  "imagery": "cropped collage, blend modes, motion tests; every image art-directed",
+  "motion": {
+   "level": "high",
+   "signature": "cursor effects, marquee, image trails, restrained scroll-jacking"
+  },
+  "avoid": [
+   "templates",
+   "card grids",
+   "stock photography"
+  ],
+  "best_for": "studios, artists, architects, music and culture projects",
+  "not_for": "services needing clarity or compliance",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "craft-heritage",
+  "name": "Craft / Heritage",
+  "families": [
+   "hospitality-local",
+   "ecommerce-brand",
+   "community",
+   "marketplace",
+   "event"
+  ],
+  "mood": [
+   "tactile",
+   "traditional",
+   "warm",
+   "authentic"
+  ],
+  "palette": {
+   "bg": "#EFE6D6",
+   "surface": "#F7F0E3",
+   "text": "#2A1E14",
+   "muted": "#7A6A58",
+   "accent": "#9C2F1F",
+   "accent2": "#2F4A3A"
+  },
+  "type": {
+   "display": "Playfair Display",
+   "body": "Lora",
+   "mono": null,
+   "class": "serif",
+   "display_weight": 700,
+   "tracking": "0",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 2,
+   "border": "3px double #2A1E14",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "framed blocks, ornamental rules, centred columns",
+   "density": "comfortable",
+   "whitespace": "structured"
+  },
+  "hero": [
+   "framed image with ornament and an opening-hours banner",
+   "centred story column with process photos"
+  ],
+  "nav": [
+   "centred logo with ornamental rule",
+   "simple list with small caps"
+  ],
+  "imagery": "warm tactile photography, process shots, hand-lettering, paper texture",
+  "motion": {
+   "level": "low",
+   "signature": "soft fades, ink-draw rules"
+  },
+  "avoid": [
+   "neon",
+   "glass",
+   "tech jargon"
+  ],
+  "best_for": "bakeries, restaurants, distilleries, artisans, guesthouses",
+  "not_for": "tech, finance",
+  "surface": "both",
+  "heavy": false
+ },
+ {
+  "id": "neo-futurist",
+  "name": "Neo-futurist",
+  "families": [
+   "saas",
+   "portfolio",
+   "event",
+   "fintech"
+  ],
+  "mood": [
+   "bold",
+   "futuristic",
+   "luminous",
+   "ambitious"
+  ],
+  "palette": {
+   "bg": "#000000",
+   "surface": "#0C0E16",
+   "text": "#F2F5FF",
+   "muted": "#8A90A6",
+   "accent": "#7AA2FF",
+   "accent2": "#FF6AD5"
+  },
+  "type": {
+   "display": "Sora",
+   "body": "Inter",
+   "mono": "DM Mono",
+   "class": "geometric",
+   "display_weight": 700,
+   "tracking": "-0.03em",
+   "case": "sentence"
+  },
+  "shape": {
+   "radius": 999,
+   "border": "1px solid rgba(255,255,255,.14)",
+   "shadow": "0 0 80px rgba(122,162,255,.25)"
+  },
+  "layout": {
+   "grid": "floating panels over gradient meshes, orbit labels",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "3D-style object with orbiting labels",
+   "giant gradient headline over a mesh"
+  ],
+  "nav": [
+   "floating pill nav with blur",
+   "orbit menu"
+  ],
+  "imagery": "gradient meshes, glass panels, 3D renders, particle fields",
+  "motion": {
+   "level": "high",
+   "signature": "glow, parallax layers, scroll-bound 3D rotation"
+  },
+  "avoid": [
+   "flat paper looks",
+   "serif body",
+   "dense data tables"
+  ],
+  "best_for": "AI, aerospace, web3, launches, experimental products",
+  "not_for": "institutions, healthcare, anything conservative",
+  "surface": "both",
+  "heavy": true,
+  "needs": [
+   "webgl"
+  ]
+ },
+ {
+  "id": "cinematic-film",
+  "name": "Cinematic / Film",
+  "families": [
+   "hospitality-local",
+   "event",
+   "portfolio",
+   "ecommerce-brand",
+   "real-estate"
+  ],
+  "mood": [
+   "cinematic",
+   "dramatic",
+   "narrative",
+   "graded"
+  ],
+  "palette": {
+   "bg": "#050505",
+   "surface": "#0E0E0E",
+   "text": "#EDEAE4",
+   "muted": "#8D8A84",
+   "accent": "#C8A24A",
+   "accent2": "#E0553A"
+  },
+  "type": {
+   "display": "Bebas Neue",
+   "body": "Inter",
+   "mono": null,
+   "display_weight": 400,
+   "tracking": "0.02em",
+   "case": "upper",
+   "class": "display"
+  },
+  "shape": {
+   "radius": 0,
+   "border": "none",
+   "shadow": "none"
+  },
+  "layout": {
+   "grid": "full-bleed scenes, 2.39:1 crops, title cards, captions like subtitles",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "full-screen video loop with title card and letterbox bars",
+   "scroll-scrubbed video intro (video time follows scroll)"
+  ],
+  "nav": [
+   "minimal corner nav that hides on scroll",
+   "chapter index (I, II, III) as navigation"
+  ],
+  "imagery": "graded footage or photography (teal/orange or amber), anamorphic crops, film grain, vignette, slow dolly-zoom stills",
+  "motion": {
+   "level": "high",
+   "signature": "scroll-scrubbed video, letterbox reveals, scenes as chapters, cross-dissolves, muted autoplay with opt-in sound"
+  },
+  "avoid": [
+   "bright UI colours",
+   "card grids",
+   "dense paragraphs",
+   "stock footage that is not graded"
+  ],
+  "best_for": "film and production houses, automotive, resorts and lodges, spirits and luxury launches, games, music, event aftermovies",
+  "not_for": "services needing speed or clarity, low-bandwidth audiences without a lite mode",
+  "surface": "both",
+  "heavy": true,
+  "needs": [
+   "video"
+  ]
+ },
+ {
+  "id": "3d-product-showcase",
+  "name": "3D / Product Showcase",
+  "families": [
+   "ecommerce-brand",
+   "saas",
+   "event",
+   "portfolio"
+  ],
+  "mood": [
+   "precise",
+   "tactile",
+   "premium",
+   "interactive"
+  ],
+  "palette": {
+   "bg": "#ECEAE6",
+   "surface": "#FFFFFF",
+   "text": "#111111",
+   "muted": "#6F6D68",
+   "accent": "#FF4F1F",
+   "accent2": "#1D3557"
+  },
+  "type": {
+   "display": "Outfit",
+   "body": "Inter",
+   "mono": null,
+   "display_weight": 600,
+   "tracking": "-0.02em",
+   "case": "sentence",
+   "class": "geometric"
+  },
+  "shape": {
+   "radius": 20,
+   "border": "none",
+   "shadow": "0 30px 60px -20px rgba(17,17,17,.35)"
+  },
+  "layout": {
+   "grid": "centered object stage with spec callouts, sticky stage during scroll, hotspots",
+   "density": "comfortable",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "centered 3D product with orbit and hotspot labels",
+   "scroll-driven camera that moves around the product with spec callouts"
+  ],
+  "nav": [
+   "slim bar with configurator CTA",
+   "sticky buy bar with price and variants"
+  ],
+  "imagery": "3D models or high-quality renders on a studio backdrop, contact shadows, material close-ups, exploded views",
+  "motion": {
+   "level": "high",
+   "signature": "scroll-bound rotation, exploded view, colour/material configurator, hotspots"
+  },
+  "avoid": [
+   "lifestyle stock photos",
+   "busy backgrounds",
+   "autoplaying sound"
+  ],
+  "best_for": "hardware, sneakers, furniture, watches, cars, audio gear, architecture models",
+  "not_for": "services, content sites, low-bandwidth audiences without a fallback image",
+  "surface": "both",
+  "heavy": true,
+  "needs": [
+   "3d"
+  ]
+ },
+ {
+  "id": "shader-atmospheric",
+  "name": "Shader / Atmospheric",
+  "families": [
+   "portfolio",
+   "saas",
+   "event",
+   "community"
+  ],
+  "mood": [
+   "dreamy",
+   "fluid",
+   "modern",
+   "soft"
+  ],
+  "palette": {
+   "bg": "#F3F0FA",
+   "surface": "#FFFFFF",
+   "text": "#17141F",
+   "muted": "#6B6578",
+   "accent": "#6D4AFF",
+   "accent2": "#FF7AB6"
+  },
+  "type": {
+   "display": "Instrument Serif",
+   "body": "Hanken Grotesk",
+   "mono": null,
+   "display_weight": 400,
+   "tracking": "-0.01em",
+   "case": "sentence",
+   "class": "serif"
+  },
+  "shape": {
+   "radius": 28,
+   "border": "1px solid rgba(255,255,255,.6)",
+   "shadow": "0 20px 60px rgba(109,74,255,.18)"
+  },
+  "layout": {
+   "grid": "big type over a living gradient, frosted panels, generous margins",
+   "density": "airy",
+   "whitespace": "generous"
+  },
+  "hero": [
+   "huge serif headline over a shader gradient with frosted CTA",
+   "gradient field reacting to the pointer with a short statement"
+  ],
+  "nav": [
+   "floating frosted bar",
+   "centered logo with a single menu button"
+  ],
+  "imagery": "generative gradients, grain, frosted glass panels, soft light leaks",
+  "motion": {
+   "level": "high",
+   "signature": "fragment-shader background, pointer-reactive colour, grainy gradients"
+  },
+  "avoid": [
+   "hard borders",
+   "dense tables",
+   "stock photos"
+  ],
+  "best_for": "creative studios, wellness apps, AI tools with a human tone, launches, community platforms",
+  "not_for": "finance and public bodies, accessibility-critical flows",
+  "surface": "both",
+  "heavy": true,
+  "needs": [
+   "webgl"
+  ]
+ }
+]

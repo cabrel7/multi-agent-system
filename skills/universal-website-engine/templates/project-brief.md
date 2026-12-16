@@ -1,0 +1,13 @@
+# Project brief
+- Project / client:
+- Mode: Mockup | Prototype | MVP | Production | Existing project
+- Archetype(s) and surfaces (marketing, portal, admin, API):
+- Audiences and their top tasks:
+- Business goals and success measures:
+- Required features and integrations (payments, maps, WhatsApp, CRM...):
+- Content available (real) / missing (placeholders):
+- Languages and markets:
+- Brand assets (logo, colors, fonts, tone) and constraints (legal, accessibility, regulation):
+- Technical context (existing repo, hosting, team skills, budget):
+- Deadline and review points:
+- Open questions for the user (max 3):

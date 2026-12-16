@@ -1,0 +1,19 @@
+{
+  "project": "",
+  "archetype": "",
+  "direction": "id or custom",
+  "concept": "",
+  "palette": {"bg": "", "surface": "", "text": "", "muted": "", "accent": "", "accent2": "", "rule": "how these were derived"},
+  "type": {"display": "", "body": "", "mono": "", "ratio": 1.25, "case": "sentence|upper", "tracking": ""},
+  "shape": {"radius": 0, "border": "", "shadow": ""},
+  "density": "compact|comfortable|airy",
+  "grid": "",
+  "hero": "H-id",
+  "nav": "N-id",
+  "imagery": "",
+  "motion": {"level": "none|low|medium|high", "signature": ""},
+  "signature_moment": "",
+  "section_sequence": [],
+  "avoid": [],
+  "differs_from_last_projects_on": []
+}

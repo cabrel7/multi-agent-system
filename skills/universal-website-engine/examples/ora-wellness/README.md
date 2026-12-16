@@ -1,0 +1,3 @@
+# ORA Wellness example (prototype mode, direction: dark-immersive)
+`reference-site.html` is the finished ORA prototype with the photos removed. It shows working mechanics: hash router with page views, mega menu and mobile overlay, expanding autoplay panels, hover-follow preview, editorial collage, pinned horizontal exhibition, reels slider, filter mosaic, lightbox with video support, animated FAQ.
+It is an EXAMPLE of one direction, not a starting template. Copy ideas or code for a mechanic when a project needs it, but start every project from the diversity protocol. Images are injected at `/*IMGS*/` and `/*VIDS*/` by `scripts/embed_assets.py`.
