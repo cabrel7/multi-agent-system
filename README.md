@@ -172,6 +172,21 @@ hooks, `scripts/setup-cloud.sh`, `settings.json`, commandes, `guard-rules.tsv`, 
 - **Sous-dossier d'un dépôt** : le script refuse (il indique la racine du dépôt à utiliser) ; `--here` pour forcer.
 - Le kit de `single`/`monorepo` porte une copie du gate global (v5.4) et `setup-cloud.sh` ; les versions multi-dépôts/multi-manifeste ne sont posées qu'en workspace et par `--per-repo`.
 
+## Commandes (`~/.claude/commands/`, dossier `commands/` du dépôt)
+
+`/feature` · `/retrospective` · `/init-project` (écrites par l'installeur) et `/audit` · `/deploy` · `/fix` · `/guard` ·
+`/refactor` · `/review` · `/spec` · `/status` · `/test` (copiées depuis `commands/`).
+
+## Fichiers de référence (stampés par `/init-project`)
+
+Une information n'a qu'une place ; ces trois fichiers ne sont jamais écrasés s'ils existent.
+- **`CLAUDE.md`** (~80 lignes, chargé à chaque tour) : stack, commandes, conventions, invariants, règle « Git — signature ».
+- **`PROJECT_CONTEXT.md`** (référence stable, 15 sections) : `tier_domaine` / `tier_codebase` en tête, § 0 = mode d'emploi pour
+  l'assistant (quoi lire selon la tâche, comment écrire). Se lit **par section** (`grep -n '^## '` puis Read offset/limit) ;
+  le hook `guard-read.sh` refuse la lecture intégrale au-delà de 300 lignes.
+- **`PROJECT_STATE.md`** (avancement) : objectif courant, reprise, actif, bloquants, queue, décisions récentes, fait.
+  Injecté au démarrage (4 000 premiers caractères) ; l'assistant le met à jour après chaque changement significatif.
+
 ## Agents (10, `~/.claude/agents/`)
 
 architect (opus, lecture seule, complexe/critique) · **database** · frontend · backend (zones en parallèle) ·
@@ -184,7 +199,8 @@ pas le non-commité ni node_modules/.env). Tous portent le **Protocole de jugeme
 Génériques : ui-ux · playwright · ffmpeg · performance · react-ts · vue3 · nextjs · laravel · fastapi · nitro · hono ·
 drizzle · monorepo · mcp-server · temporal · nginx · testing · security · admin-surface-securisee.
 Mobile : **react-native · mobile-security · mobile-offline-sync · mobile-testing**.
-Autres (dossier `skills/` du dépôt) : landing-design · motion-video · seo-technique · redaction-marketing · geo-et-visibilite-ia.
+Autres (dossier `skills/` du dépôt, copiés par l'installeur) : landing-design · universal-website-engine · motion-video · seo-technique · redaction-marketing · geo-et-visibilite-ia · pentest-mes-apps (lecture seule par défaut).
+Les skills `react-native` et `mobile-*` vivent aussi dans `skills/` : l'installeur ne les écrit plus lui-même.
 `init-project` n'en copie dans le dépôt que les pertinents à la stack.
 
 ## Le cerveau : PROTOCOLE ORCHESTRATION V5 (CLAUDE.md global, bloc v5.4)
