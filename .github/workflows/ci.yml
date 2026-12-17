@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntaxe bash
+        run: |
+          bash -n install-claude-system.sh
+          bash -n init-project.sh
+      - name: Marqueurs de fin (garde anti-troncature)
+        run: |
+          grep -q INSTALL_EOF_MARKER install-claude-system.sh
+          grep -q INIT_EOF_MARKER init-project.sh
+      - name: shellcheck (informatif, ne bloque pas)
+        run: |
+          sudo apt-get install -y shellcheck >/dev/null
+          shellcheck -S error -s bash install-claude-system.sh init-project.sh || true
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installation dans un HOME vierge, puis idempotence
+        env:
+          CLAUDE_SYSTEM_SKIP_PREREQS: "1"
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          snap(){ (cd "$HOME/.claude" && find . -type f -not -path './backup-*' -not -name '*.bak-*' -print0 | sort -z | xargs -0 sha256sum) ; }
+          bash install-claude-system.sh > "$RUNNER_TEMP/run1.log"
+          snap > "$RUNNER_TEMP/s1.txt"
+          bash install-claude-system.sh > "$RUNNER_TEMP/run2.log"
+          snap > "$RUNNER_TEMP/s2.txt"
+          diff "$RUNNER_TEMP/s1.txt" "$RUNNER_TEMP/s2.txt" && echo "idempotent : aucun fichier modifié par la 2e installation"
+          jq -e . "$HOME/.claude/settings.json" > /dev/null
+          test "$(ls "$HOME/.claude/agents" | wc -l)" -eq 10
+          for s in react-native mobile-security mobile-offline-sync mobile-testing; do test -f "$HOME/.claude/skills/$s/SKILL.md"; done
+          if grep -q "Groupe ELS" "$HOME/.claude/settings.json"; then echo "nom d'organisation privé dans settings.json"; exit 1; fi
+          if grep -q "absent : lance" "$RUNNER_TEMP/run1.log"; then echo "skill du dépôt absent à l'installation"; exit 1; fi
+      - name: Kit projet (init-project) sur un dépôt de test
+        env:
+          CLAUDE_SYSTEM_SKIP_PREREQS: "1"
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$RUNNER_TEMP/proj/src" && cd "$RUNNER_TEMP/proj" && git init -q
+          echo 'export const a = 1' > src/a.ts
+          bash "$HOME/.claude/scripts/init-project.sh" . > "$RUNNER_TEMP/init.log"
+          for f in CLAUDE.md PROJECT_CONTEXT.md PROJECT_STATE.md .claude/settings.json .claude/guard-rules.tsv; do test -f "$f"; done
+          if grep -rq '@@' CLAUDE.md PROJECT_CONTEXT.md PROJECT_STATE.md; then echo "jeton de gabarit non remplacé"; exit 1; fi
+          jq -e . .claude/settings.json > /dev/null

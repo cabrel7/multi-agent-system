@@ -59,6 +59,10 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/init-project.sh" ]; then
 fi
 
 # ── Prérequis (auto-install si absent — portable entre machines) ──────
+if [ "${CLAUDE_SYSTEM_SKIP_PREREQS:-0}" = "1" ]; then
+  step "Prérequis ignorés (CLAUDE_SYSTEM_SKIP_PREREQS=1)"
+  command -v jq >/dev/null 2>&1 || { echo -e "  ${RED}✗${NC} jq indispensable (fusion settings.json) — installe-le puis relance"; exit 1; }
+else
 step "Prérequis (installation automatique si absent)"
 SUDO=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && SUDO="sudo"
 PM=""
@@ -111,10 +115,10 @@ else warn "Playwright absent (npx requis)"; fi
 
 # RTK — optionnel (compression des sorties bash)
 if command -v rtk >/dev/null 2>&1; then ok "RTK présent"
-elif command -v cargo >/dev/null 2>&1; then warn "RTK absent — installation via cargo (optionnel)…"
-  cargo install rtk >/dev/null 2>&1 && { rtk init -g >/dev/null 2>&1 || true; ok "RTK installé"; } || warn "RTK non installé (optionnel)"
 elif [ "$PM" = "brew" ]; then brew install rtk-ai/tap/rtk >/dev/null 2>&1 && { rtk init -g >/dev/null 2>&1 || true; ok "RTK installé"; } || warn "RTK non installé (optionnel)"
-else warn "RTK non installé (optionnel — nécessite cargo ou brew)"; fi
+else warn "RTK non installé (optionnel — installe-le toi-même depuis son dépôt officiel)"; fi
+
+fi
 
 mkdir -p "$AG" "$SK" "$HK" "$CLAUDE_DIR/commands" "$CLAUDE_DIR/scripts"
 
@@ -714,7 +718,7 @@ ASK_LEGACY='["Bash(git push:*)","Bash(git reset --hard:*)","Bash(git clean:*)","
 # Prose libre, lue comme des règles. "$defaults" garde les règles intégrées. Complète l'environnement avec /auto-mode-setup.
 AUTOMODE='{
  "environment":["$defaults",
-  "Organization: Groupe ELS — développement logiciel (web, mobile, SaaS). Primary use: software development",
+  "@@ORG@@",
   "Infrastructure locale de dev : PostgreSQL, MySQL et Redis sur localhost/127.0.0.1, les services docker compose du projet et les bases dont le nom finit par _test sont des données de développement jetables"],
  "allow":["$defaults",
   "Migrations, rollback, wipe et drop de base sont autorisés sur les bases locales ou de test (localhost, 127.0.0.1, services docker compose du projet, bases finissant par _test) : données de dev jetables",
@@ -723,6 +727,11 @@ AUTOMODE='{
   "docker compose down -v ou docker volume rm sur des volumes contenant des données non jetables exige une demande explicite",
   "Soumettre une app mobile aux stores (eas submit) ou publier une mise à jour OTA sur une branche/un canal de production exige une demande explicite"]
 }'
+# Organisation : générique par défaut ; CLAUDE_ORG_NAME="Mon organisation" pour la nommer dans autoMode.environment.
+ORG_NAME=$(printf '%s' "${CLAUDE_ORG_NAME:-}" | tr -d '"\\\n\r' | cut -c1-120)
+if [ -n "$ORG_NAME" ]; then ORG_LINE="Organization: ${ORG_NAME} — développement logiciel (web, mobile, SaaS). Primary use: software development"
+else ORG_LINE="Organization: équipe de développement logiciel (web, mobile, SaaS). Primary use: software development"; fi
+AUTOMODE=${AUTOMODE//@@ORG@@/$ORG_LINE}
 G_CMD='bash "$HOME/.claude/hooks/guard-pretool.sh"'
 T_CMD='bash "$HOME/.claude/hooks/subagent-test-gate.sh"'
 S_CMD='bash "$HOME/.claude/hooks/session-start.sh"'

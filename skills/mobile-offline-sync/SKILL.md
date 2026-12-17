@@ -1,7 +1,7 @@
 ---
 managed-by: claude-system-v5
 name: mobile-offline-sync
-description: Utiliser pour le mode hors ligne d'une app React Native / Expo — cache de lecture, file d'opérations (outbox), idempotence, conflits, robustesse, tests. À lire avant d'écrire du code de persistance ou de synchronisation mobile.
+description: Utiliser dès qu'une app mobile lit ou modifie des données qui doivent survivre à une perte de réseau — cache hors ligne, file d'opérations persistée (outbox), idempotence, nouvelles tentatives avec backoff, conflits, reprise après interruption. Essentiel sur réseau instable.
 ---
 
 # Hors ligne et synchronisation (offline-first)

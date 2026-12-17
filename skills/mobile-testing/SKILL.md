@@ -1,7 +1,7 @@
 ---
 managed-by: claude-system-v5
 name: mobile-testing
-description: Utiliser pour tester une app React Native / Expo — Jest et React Native Testing Library, E2E Maestro, vérification sur appareil par l'agent (agent-device, Expo MCP, EAS Simulators), preuve honnête de ce qui a été vérifié.
+description: Utiliser pour tester une app React Native / Expo — Jest + React Native Testing Library (TDD de la logique, composants), parcours E2E avec Maestro, et vérification visuelle sur appareil par l'agent (agent-device, Expo MCP, EAS Simulators).
 ---
 
 # Tests mobiles (React Native / Expo)

@@ -1,7 +1,7 @@
 ---
 managed-by: claude-system-v5
 name: mobile-security
-description: Utiliser pour la sécurité d'une app React Native / Expo — profil MASVS selon le tier, secrets et EXPO_PUBLIC_, stockage (secure-store), authentification PKCE, deep links, réseau et épinglage, journaux, données personnelles. À lire avant tout code d'auth, de stockage ou d'appel réseau mobile.
+description: Utiliser pour la sécurité d'une app mobile React Native / Expo — secrets, stockage des jetons, authentification OAuth/PKCE, biométrie, deep links, réseau et TLS, journaux, données personnelles. Niveau calibré par le tier du projet (OWASP MASVS).
 ---
 
 # Sécurité mobile (React Native / Expo)

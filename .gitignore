@@ -1,0 +1,10 @@
+# fichiers de travail et sauvegardes locales
+*.bak
+*.bak-*
+*.orig
+*.tmp
+install-noprereq.sh
+__pycache__/
+.DS_Store
+.env
+.env.*

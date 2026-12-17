@@ -1,7 +1,7 @@
 ---
 managed-by: claude-system-v5
 name: react-native
-description: Utiliser pour du React Native / Expo (mobile) — point d'entrée mobile : version réelle du SDK, CNG (ios/android générés), Expo Router, architecture en couches, listes performantes, permissions, cycle de vie, accessibilité. À lire avant tout code mobile.
+description: Utiliser pour toute app mobile React Native / Expo — version et dépendances, dossiers natifs générés (CNG), architecture, navigation Expo Router, composants, listes, performance, cycle de vie, permissions, accessibilité. Point d'entrée mobile qui renvoie vers mobile-security, mobile-offline-sync et mobile-testing.
 ---
 
 # React Native / Expo — point d'entrée mobile
