@@ -138,6 +138,24 @@ Détecte/installe les prérequis manquants (jq, Claude Code, FFmpeg, Playwright+
 Fusion **non destructive** de `~/.claude/settings.json` (backup `~/.claude/backup-v5-*`). Idempotent.
 Garde d'intégrité : un fichier tronqué refuse de s'exécuter (marqueur de fin `*_EOF_MARKER` absent → re-télécharge) ; l'installeur vérifie aussi `init-project.sh` (marqueur + `bash -n`) avant toute modification.
 
+### Structure du dépôt
+
+Tout le contenu installé vit en **fichiers** ; `install-claude-system.sh` les copie et fusionne les réglages :
+`agents/` · `hooks/` · `scripts/` (tdd.sh, metrics-report.sh) · `skills/<nom>/SKILL.md` (+ références) · `commands/` ·
+`claude-md/` (protocole, signature, mode auto injectés dans `~/.claude/CLAUDE.md`) · `init-project.sh` · `tests/`.
+Lancé hors d'un clone complet, l'installeur **refuse** avant toute modification de `~/.claude`.
+
+Options d'environnement : `CLAUDE_ORG_NAME="Mon organisation"` (nom écrit dans `autoMode.environment`, neutre par défaut) ·
+`CLAUDE_SYSTEM_SKIP_PREREQS=1` (saute l'installation de jq/ffmpeg/Playwright… ; jq reste exigé, utile en CI).
+
+### Un seul gate de tests
+
+`hooks/subagent-test-gate.sh` sert le global **et** le kit projet : dépôt simple ou workspace (`.claude/workspace.json`),
+tests liés par paquet, sauté = échec, migrations, alignement Expo, tests verrouillés (tdd.sh), zones, verrou + file d'attente.
+`bash tests/gate-test.sh [chemin du gate]` le vérifie (lanceurs simulés). La CI (`.github/workflows/ci.yml`) lance : syntaxe,
+installation dans un HOME vierge **puis idempotence** (2ᵉ installation = aucun fichier modifié), refus hors dépôt, tests du gate
+(global et copie projet), génération du kit.
+
 ## Par projet — kit auto-suffisant commité dans le dépôt
 
 Dans Claude Code, ouvre le projet et tape **`/init-project`** (ou `bash ~/.claude/scripts/init-project.sh <chemin>`).

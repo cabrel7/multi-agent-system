@@ -59,6 +59,18 @@ jobs:
           for s in react-native mobile-security mobile-offline-sync mobile-testing; do test -f "$HOME/.claude/skills/$s/SKILL.md"; done
           if grep -q "Groupe ELS" "$HOME/.claude/settings.json"; then echo "nom d'organisation privé dans settings.json"; exit 1; fi
           if grep -q "absent : lance" "$RUNNER_TEMP/run1.log"; then echo "skill du dépôt absent à l'installation"; exit 1; fi
+      - name: Tests du gate (global, puis copie du kit projet)
+        env:
+          CLAUDE_SYSTEM_SKIP_PREREQS: "1"
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home"
+          bash tests/gate-test.sh "$HOME/.claude/hooks/subagent-test-gate.sh"
+          mkdir -p "$RUNNER_TEMP/kit/src" && cd "$RUNNER_TEMP/kit" && git init -q
+          echo 'export const a = 1' > src/a.ts
+          bash "$HOME/.claude/scripts/init-project.sh" . > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          CLAUDE_CODE_REMOTE=true bash tests/gate-test.sh "$RUNNER_TEMP/kit/.claude/hooks/subagent-test-gate.sh"
       - name: Kit projet (init-project) sur un dépôt de test
         env:
           CLAUDE_SYSTEM_SKIP_PREREQS: "1"
