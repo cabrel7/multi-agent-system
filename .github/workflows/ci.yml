@@ -26,6 +26,18 @@ jobs:
           sudo apt-get install -y shellcheck >/dev/null
           shellcheck -S error -s bash install-claude-system.sh init-project.sh || true
 
+  hors-depot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: L'installeur copié seul refuse de s'exécuter et ne modifie rien
+        run: |
+          set -u
+          cp install-claude-system.sh "$RUNNER_TEMP/alone.sh"
+          export HOME="$RUNNER_TEMP/h"; mkdir -p "$HOME"
+          if (cd "$RUNNER_TEMP" && CLAUDE_SYSTEM_SKIP_PREREQS=1 bash alone.sh); then echo "devait échouer"; exit 1; fi
+          test -z "$(ls -A "$HOME")"
+
   install:
     runs-on: ubuntu-latest
     steps:
