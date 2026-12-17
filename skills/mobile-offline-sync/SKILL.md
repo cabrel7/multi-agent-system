@@ -1,57 +1,65 @@
 ---
 managed-by: claude-system-v5
 name: mobile-offline-sync
-description: Utiliser pour le mode hors-ligne d'une app React Native / Expo — cache local, file d'actions en attente, synchronisation, résolution de conflits, idempotence, état réseau. À lire avant d'écrire du code de persistance ou de synchronisation mobile.
+description: Utiliser pour le mode hors ligne d'une app React Native / Expo — cache de lecture, file d'opérations (outbox), idempotence, conflits, robustesse, tests. À lire avant d'écrire du code de persistance ou de synchronisation mobile.
 ---
 
-# Hors-ligne et synchronisation (React Native / Expo)
+# Hors ligne et synchronisation (offline-first)
 
-> Le réseau mobile est lent, coupé, intermittent. Concevoir « hors-ligne d'abord » AVANT d'écrire l'écran :
-> sinon on ajoute des rustines. Sécurité des données stockées → `mobile-security`.
+> Objectif : une action de l'utilisateur n'est **jamais perdue** et **jamais appliquée deux fois** — même si
+> le réseau tombe au milieu, si l'app est tuée, ou si la requête est rejouée.
+> Selon le tier : lean = lecture hors ligne + messages clairs · standard et plus = file d'opérations complète
+> ci-dessous · critique (argent, stock, réservation) = jamais de fusion automatique d'une opération.
 
-## Choisir le niveau (le plus simple qui suffit)
-1. **Lecture en cache** (pas d'écriture hors-ligne) : TanStack Query + persistance (`persistQueryClient` avec
-   AsyncStorage/MMKV), `staleTime` et `gcTime` explicites. Suffisant pour de la consultation.
-2. **Écritures différées** : file d'actions persistée, rejouée au retour du réseau (mutations en pause de TanStack Query
-   ou file maison). Pour des actions simples et indépendantes.
-3. **Base locale synchronisée** (SQLite/`expo-sqlite`, WatermelonDB, ou moteur de sync) : seulement si on édite
-   beaucoup de données hors-ligne avec relations. Coût élevé — ne pas commencer ici par réflexe.
+## 1. Lecture hors ligne
+- TanStack Query avec cache persisté (persister AsyncStorage, ou SQLite) ; `onlineManager` relié à
+  `@react-native-community/netinfo`.
+- Affiche la donnée en cache **avec son âge** (« mis à jour il y a 2 h ») plutôt qu'un écran vide.
+- Données volumineuses : SQLite (`expo-sqlite`), pas un gros JSON dans AsyncStorage.
 
-## État réseau
-- `@react-native-community/netinfo` : distinguer « connecté » de « internet joignable » (`isInternetReachable`).
-- Ne bloque pas l'interface sur l'état réseau : montre un bandeau discret, désactive seulement ce qui exige le réseau.
-- Une requête qui échoue réessaie avec délai exponentiel + gigue, nombre borné ; erreur claire avec bouton « Réessayer ».
+## 2. Écritures : la file d'opérations (outbox)
+Chaque écriture devient une **opération persistée avant tout envoi** :
+```ts
+type PendingOp = {
+  id: string              // UUID généré sur l'appareil = clé d'idempotence
+  type: string            // 'createOrder' | 'updateProfile' | …
+  payload: unknown
+  createdAt: string
+  attempts: number
+  status: 'pending' | 'sending' | 'failed' | 'conflict'
+  lastError?: string
+}
+```
+1. L'interface enregistre l'opération (SQLite ou MMKV) puis affiche l'état **« en attente »** — optimiste mais visible.
+2. Un seul worker envoie les opérations **dans l'ordre** ; une opération dépendante attend la précédente.
+3. Succès → opération supprimée, cache mis à jour avec la réponse du serveur (source de vérité).
+4. Erreur réseau, 5xx ou délai dépassé → nouvelle tentative avec **backoff exponentiel + jitter**
+   (1 s, 2 s, 4 s… plafond 5 min), relancée aussi au retour du réseau et au retour au premier plan.
+5. Erreur 4xx (validation, droits) → **aucune nouvelle tentative** : statut `failed`, message à
+   l'utilisateur, action proposée (corriger ou annuler).
 
-## File d'actions (écritures)
-- Chaque action = `{ id (UUID client), type, payload, createdAt, tentatives }`, persistée AVANT l'envoi.
-- **Idempotence** : l'`id` client est envoyé (clé d'idempotence) ; le serveur ignore un rejeu déjà traité.
-  Sans cela, un retry après coupure crée un doublon (double paiement, double commande).
-- Ordre : conserver l'ordre par entité ; actions indépendantes rejouables en parallèle borné.
-- Échec définitif (4xx de validation) : sors l'action de la file, conserve-la dans « à corriger », informe l'utilisateur.
-  Échec temporaire (réseau, 5xx) : garde et réessaie.
-- Reprise après kill de l'app : la file est relue au démarrage ; aucune action en mémoire seulement.
+## 3. Idempotence (côté serveur — obligatoire)
+- Le client envoie `Idempotency-Key: <op.id>` (ou l'identifiant client de l'entité).
+- Le serveur garde la clé et la réponse : même clé rejouée → **même réponse, aucun effet en double** ;
+  même clé avec un corps différent → 409.
+- Création : identifiant généré sur l'appareil (UUID v7) accepté par le serveur → rejouer ne crée pas de doublon.
 
-## Conflits
-Décider PAR TYPE DE DONNÉE, par écrit dans `PROJECT_CONTEXT.md` :
-- Dernier écrivain gagne (champs simples, `updatedAt` serveur faisant foi — jamais l'horloge du téléphone).
-- Fusion par champ (deux modifications de champs différents).
-- Conflit montré à l'utilisateur (données à valeur : montants, statuts).
-- Données monétaires/stock : le serveur reste la source de vérité, le client propose, le serveur tranche (version/ETag,
-  `If-Match` ou numéro de révision → 409 en cas de conflit).
+## 4. Conflits
+- Chaque entité porte une `version` (ou un `updatedAt` du serveur) ; une mise à jour dit « je modifie la version N ».
+- Version dépassée → 409 avec l'état actuel. Stratégie choisie **par type de donnée** et écrite dans PROJECT_CONTEXT :
+  - préférences, brouillons : la dernière écriture gagne ;
+  - champs indépendants : fusion champ par champ ;
+  - **argent, stock, réservation** : jamais de fusion automatique → statut `conflict`, l'utilisateur ou le serveur tranche.
 
-## Synchronisation
-- Pull incrémental : `?since=<curseur serveur>` (curseur opaque), pas « tout retélécharger ».
-- Suppressions : marqueur de suppression (tombstone) côté serveur, sinon l'appareil ne sait jamais qu'un élément a disparu.
-- Déclencheurs : démarrage, retour au premier plan, retour du réseau, action utilisateur. Tâche d'arrière-plan
-  (`expo-background-task`) en complément seulement, jamais comme seule voie.
-- Migrations de schéma local versionnées ; app mise à jour = migration avant le premier accès.
-- Déconnexion / changement de compte : purger base locale ET file d'actions.
+## 5. Robustesse
+- Double tap : une seule opération (bouton désactivé pendant l'enregistrement + clé unique).
+- App tuée pendant un envoi : au redémarrage, les opérations `sending` repassent `pending` (le serveur
+  dédoublonne grâce à la clé).
+- Déconnexion : purge de la file de l'utilisateur, ou envoi forcé s'il le confirme.
+- Arrière-plan : `expo-background-task` peut aider à vider la file, sans horaire garanti — l'envoi principal
+  se fait app ouverte.
 
-## Interface
-- Mise à jour optimiste (afficher tout de suite) avec retour arrière lisible si le serveur refuse.
-- Indiquer l'état de chaque élément : synchronisé / en attente / en erreur. Ne jamais faire croire qu'une action en
-  attente est confirmée (paiement : « en attente de confirmation »).
-
-## Anti-patterns
-Écriture sans clé d'idempotence · horloge du téléphone comme référence · file en mémoire seulement · tout retélécharger
-à chaque ouverture · base locale « au cas où » sans besoin · jeton ou donnée sensible en cache non chiffré · pas de purge à la déconnexion.
+## 6. Tests (voir `mobile-testing`)
+TDD sur la file (logique pure) : opération persistée avant envoi · nouvelle tentative sur 5xx et délai
+dépassé, jamais sur 4xx · ordre respecté · réponse 409 → statut `conflict`. Côté serveur : rejouer la même
+clé = un seul effet, prouvé contre la vraie base de test (pas avec un mock du repository).
